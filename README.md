@@ -28,14 +28,13 @@ Decrease the power of Intel Core Ultra 200V (Lunar Lake) computers with two sett
 
 The SoC can enter PC10 only when all its parts permit it. At EPB 6, the LP-E core cluster often does not.
 
-```mermaid
-flowchart LR
-    E6[EPB 6] --> A[LP-E cluster stays awake<br/>up to 1000 ms in each second] --> X[No PC10<br/>0.3 to 1.0 W]
-    E8[EPB 8] --> B[LP-E cluster sleeps<br/>awake for about 50 ms] --> P[PC10 for 91 to 94 %<br/>0.12 to 0.19 W]
-    P --> U{USB controller off?}
-    U -- yes --> D[S0i2.2, deepest]
-    U -- no --> L[S0i2.0, lightest]
-```
+| | EPB 6 (default) | EPB 8 |
+|---|---|---|
+| LP-E core cluster | Awake for up to 1000 ms in each second | Awake for about 50 ms in each second |
+| PC10 | 0 to 79 % of the time | 91 to 94 % of the time |
+| SoC power at idle | 0.28 to 1.04 W | **0.12 to 0.19 W** |
+
+In PC10, the USB controller sets the depth: S0i2.2 (deepest) when it is off, S0i2.0 (lightest) when it is on.
 
 ## Quick start
 
@@ -105,14 +104,7 @@ The monitor itself wakes the SoC. Use the command-line tools to compare settings
 4. Start a test, for example `tools/knobs.sh "epb 6"`.
 5. Do not touch the computer until the table shows.
 
-```mermaid
-flowchart LR
-    G[gui<br/>monitor] --> H
-    K[knobs.sh<br/>idle] --> H
-    W[light.py<br/>light load] --> H
-    F[load.py<br/>full load] --> H
-    H[lnl-lab<br/>root helper, fixed command list] --> R[(Registers<br/>telemetry<br/>kernel settings)]
-```
+The tools run without root. They call the root helper `lnl-lab`, which has a fixed command list.
 
 | Tool | Function |
 |---|---|
@@ -120,7 +112,7 @@ flowchart LR
 | [`tools/light.py`](tools/light.py) | Compares settings at a constant light load |
 | [`tools/load.py`](tools/load.py) | Measures work per joule at full load |
 | [`tools/sleep.py`](tools/sleep.py) | Measures the battery use during sleep |
-| [`tools/charts.py`](tools/charts.py) | Draws the two graphs |
+| [`tools/charts.py`](tools/charts.py) | Draws the graphs and the block diagram |
 | [`tools/decode.py`](tools/decode.py) | Shows what prevents deep idle and what wakes the SoC |
 | [`tools/lnl-lab`](tools/lnl-lab) | Root helper. Changes only the settings in its list |
 

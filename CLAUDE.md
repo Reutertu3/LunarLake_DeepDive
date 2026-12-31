@@ -12,7 +12,7 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
 - `gui/`: monitor program (Rust, egui). `src/data.rs` reads and decodes, `src/registers.rs` decodes MSRs, `src/main.rs` draws.
   `LNL_LAB_CMD` replaces the helper in tests. The fields in `assets/pmt.tsv` come from `tools/pmt/`.
 - `tools/sleep.py`: suspends the computer and measures the battery use. `etc/lnl-wake-log`: systemd hook, logs each wake.
-- `tools/charts.py`: draws `docs/battery.svg` and `docs/soc.svg`. Add new runs there and in `docs/findings.md`.
+- `tools/charts.py`: draws `docs/battery.svg`, `docs/soc.svg` and `docs/lunarlake.svg` (block diagram). Do not use mermaid. Add new runs there and in `docs/findings.md`.
 - `.github/workflows/build.yml`: checks and builds each push. A `v*` tag makes a release.
 - `docs/`: findings, register list, architecture (`LunarLake.md`), report to Lenovo. `results/`: raw data, not in git.
 

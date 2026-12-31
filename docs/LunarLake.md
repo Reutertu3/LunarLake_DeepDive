@@ -19,43 +19,9 @@ The letters in brackets refer to the [sources](#sources). **[M]** marks a value 
 
 ## Block diagram
 
-```mermaid
-flowchart TB
-    subgraph PKG["Processor package, BGA 2833"]
-        subgraph CT["Compute tile, TSMC N3B"]
-            subgraph PC["Performance cluster"]
-                P0["P-core 0<br/>L2 2.5 MB"]
-                P1["P-core 1<br/>L2 2.5 MB"]
-                P2["P-core 2<br/>L2 2.5 MB"]
-                P3["P-core 3<br/>L2 2.5 MB"]
-                L3["Ring and L3 cache, 8 or 12 MB"]
-                P0 & P1 & P2 & P3 --- L3
-            end
-            subgraph LP["Low-power cluster, no L3"]
-                E["4 LP-E cores<br/>shared L2 4 MB"]
-            end
-            GPU["Xe2 graphics<br/>7 or 8 cores, L2 8 MB"]
-            NPU["NPU 4"]
-            MD["Media engine<br/>Display engine"]
-            IPU["Camera processor<br/>IPU7"]
-            NOC["Fabric"]
-            SC["Side cache 8 MB<br/>Memory controller"]
-            L3 & E & GPU & NPU & MD & IPU --- NOC
-            NOC --- SC
-        end
-        subgraph SOC["Platform controller tile, TSMC N6"]
-            PCIE["PCIe 4.0 x4<br/>PCIe 5.0 x4"]
-            USB["3 Type-C ports: USB4, Thunderbolt 4<br/>2 USB 3.2, 6 USB 2.0"]
-            RF["Wi-Fi 7, Bluetooth"]
-            MISC["Audio, security, sensors<br/>I2C, SPI, eSPI"]
-        end
-        RAM["LPDDR5X-8533<br/>2 packages, 16 or 32 GB"]
-        SC --- RAM
-        NOC --- PCIE & USB & RF & MISC
-    end
-```
+![Block diagram. Compute tile: P-cores with L3 cache, LP-E cores, graphics, NPU, media, camera and side cache on one fabric. Platform controller tile: PCIe, USB, radio. Memory in the same package](lunarlake.svg)
 
-The diagram shows the logical connections, not the position on the chip.
+The diagram shows the logical connections, not the position on the chip. [`tools/charts.py`](../tools/charts.py) draws it.
 
 ## Tiles
 
