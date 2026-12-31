@@ -11,6 +11,13 @@ EPB (Energy Performance Bias), from 6 to 8.
 | SoC power at a constant light load, display on | 1.13–1.22 W | **0.69–0.81 W** | −36 % |
 | SoC power at a constant light load, display off | 1.18–1.43 W | **0.61–0.92 W** | −44 % |
 
+A kernel parameter for the SSD decreases the power during **sleep**:
+
+| Battery power during sleep | Default | `nvme.noacpi=1` | Change |
+|---|---:|---:|---:|
+| 30-minute runs | 0.70–0.74 W | **0.24–0.28 W** | −64 % |
+| Battery use | 1.2–1.3 % per hour | **0.4–0.5 % per hour** | |
+
 > [!NOTE]
 > Test computer: ThinkPad T14s Gen 6, Core Ultra 7 258V, Linux 7.4. Results on other models can be different.
 
@@ -51,6 +58,17 @@ You need Linux with udev. The script installs one udev rule. The rule has no eff
 One awake device prevents the two deepest platform states. With all built-in USB devices awake, the battery power
 was about 0.3 W higher (2.7 W, not 2.4 W). The monitor program shows these devices.
 Add the ID to a file in `/etc/tlp.d/`, for example `USB_ALLOWLIST="30c9:00f3"`. Then run `sudo tlp start`.
+
+**Check the SSD.** The firmware can tell Linux to shut the SSD down for each sleep. On the test computer, the firmware
+has no power switch for the SSD port. The SSD then uses more power than in its own low-power state.
+
+1. Look for this message: `journalctl -k -b -g "simple suspend"`. If there is no message, you do not need the parameter.
+2. Save your work. Add `nvme.noacpi=1` to the kernel command line for one start only.
+3. Make sure that the computer wakes correctly: `python3 -B tools/sleep.py 60`
+4. Measure two times with the parameter and two times without it: `python3 -B tools/sleep.py 1800`
+5. Keep the parameter only if the power is lower. On some computers it is higher.
+
+`tools/sleep.py` needs the helper from the next section. Refer to [the findings](docs/findings.md#sleep-s2idle).
 
 ## Monitor program
 

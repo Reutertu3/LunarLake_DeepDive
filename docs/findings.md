@@ -222,30 +222,38 @@ One sleep of 2971 s had 2969 s of hardware sleep (99.9 %). At least 70 % of that
 
 `tools/sleep.py 1800`, charger disconnected, all runs. The battery sensor has steps of 10 mWh (0.02 W):
 
-| Run | Wi-Fi | Hardware sleep | S0i2.2 | Battery |
-|---|---|---|---|---|
-| 1 | on | 99.9 % | 100 % | 370 mWh, **0.74 W**, 1.29 % per hour |
-| 2 | off | 99.9 % | 100 % | 360 mWh, 0.72 W, 1.26 % per hour |
-| 3 | off | 99.9 % | 100 % | 360 mWh, 0.72 W, 1.26 % per hour |
-| 4 | on | 99.9 % | 100 % | 350 mWh, **0.70 W**, 1.22 % per hour |
+| Run | Change | S0i2.2 | Battery |
+|---|---|---|---|
+| 1 | none | 100 % | 370 mWh, 0.74 W, 1.29 % per hour |
+| 2 | Wi-Fi off | 100 % | 360 mWh, 0.72 W, 1.26 % per hour |
+| 3 | Wi-Fi off | 100 % | 360 mWh, 0.72 W, 1.26 % per hour |
+| 4 | none | 100 % | 350 mWh, 0.70 W, 1.22 % per hour |
+| 5 | `nvme.noacpi=1` | 100 % | 120 mWh, **0.24 W**, 0.42 % per hour |
+| 6 | `nvme.noacpi=1` | 100 % | 140 mWh, **0.28 W**, 0.49 % per hour |
 
-Wi-Fi makes no difference. Bluetooth was off in all runs.
+Hardware sleep was 99.9 % in all runs. Bluetooth was off in runs 1 to 4. Wi-Fi makes no difference.
 
-The SoC was in its deepest state for the full time. No deeper SoC state is available to software. Thus the next step is to
-examine the parts outside the SoC: SSD, USB ports, keyboard light and the embedded controller. Not tested yet.
+**The SSD setting decreases the sleep power by about 64 %.** Runs 1 to 4 also had the kernel parameters for lazy RCU. A control run
+without the two changes is not done yet.
 
-**The SSD is the next candidate.** The firmware requests "simple suspend" for it. Thus Linux shuts the SSD down for each sleep
+### Cause: the SSD is shut down, but probably keeps its power
+
+The SoC was in its deepest state in all runs. Thus the difference is outside the SoC.
+The firmware requests "simple suspend" for the SSD. Thus Linux shuts the SSD down for each sleep
 and does not use its low-power state. This saves the most power if the computer then removes the power of the SSD.
 
 - The kernel log of a sleep shows the SSD and its port (`RP05`) in D3hot, not in D3cold. The Thunderbolt parts are in D3cold.
 - The ACPI tables contain a power switch for the ports `RP02` and `RP04`, but not for `RP05`. The name of that table is `LnlM_Rvp`,
   which is an Intel reference board. `_PS3` of `RP05` calls a method that does not exist for this port.
   Thus Linux has no ACPI method to remove the power of the SSD.
-- Not known: if the hardware removes the power without Linux, and how much power this SSD uses after a shutdown.
+- With `nvme.noacpi=1`, Linux puts the SSD into its lowest power state (2.5 mW in the data of this SSD, a Lexar NM790).
+  The SSD does not restart after the sleep. The log shows no SSD errors in three sleeps.
 
 To see the states: `echo "file drivers/pci/pci-driver.c +p" > /proc/dynamic_debug/control` as root, then sleep one time.
-`nvme.noacpi=1` selects the low-power state of the SSD. Not tested. On [some computers](https://community.frame.work/t/high-power-drain-when-suspended-due-to-acpi-table-with-workaround/85433)
-it increases the drain.
+On [some computers](https://community.frame.work/t/high-power-drain-when-suspended-due-to-acpi-table-with-workaround/85433)
+`nvme.noacpi=1` increases the drain. [Some SSDs](https://github.com/fosskar/nixfiles/pull/1861) possibly do not wake. Other SSDs are not tested here.
+
+### Reports and other data
 
 - A [ThinkPad T14s Gen 6 owner](https://discussion.fedoraproject.org/t/thinkpad-t14s-g6-intel-high-battery-drain-during-suspend-1-3-h-f42/165042)
   reports the same value: 1.3 % per hour.
