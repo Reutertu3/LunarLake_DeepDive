@@ -21,11 +21,14 @@ jobs:
           python3 -B tools/decode.py --test; python3 -B tools/sleep.py --test
           DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab 2>&1 | sed 's/^ERROR: /::error::/'
       - name: Build
-        run: docker run --rm -v "$PWD:/src" -w /src/gui rust:1-bookworm sh -ec '
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src/gui rust:1-bookworm sh -ec '
             cargo test --release --locked
             cargo build --release --locked
             cd /usr/local/cargo/registry/src/*/
-            for f in */LICENSE* */LICENCE* */COPYING*; do [ ! -f "$f" ] || { echo "=== $f"; cat "$f"; echo; }; done > /src/gui/target/release/THIRD-PARTY.txt'
+            for f in */LICENSE* */LICENCE* */COPYING*; do
+              [ ! -f "$f" ] || { echo "=== $f"; cat "$f"; echo; }
+            done > /src/gui/target/release/THIRD-PARTY.txt'
       - name: Package
         run: |
           V=lnl-monitor-${GITHUB_REF_NAME}-x86_64
