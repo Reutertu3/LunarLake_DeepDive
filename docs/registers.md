@@ -22,6 +22,7 @@ To read one register: `sudo lnl-lab msr 1b0`. To read the important registers: t
 | 0x774 | Hardware P-state request | FF003705 / FF002504 | Performance units 5 to 55 / 4 to 37, EPP 255 | `epp`, `maxperf`. EPP 255 gives the most work per joule |
 | 0x771 | Hardware P-state capabilities | 1121A37 / 10F1625 | Highest 55 / 37, guaranteed 26 / 22, efficient 18 / 15 | Read-only. The efficient value changes |
 | 0x772 | Hardware P-state request, package | 8000FF01 | Limits for all cores | Not tested |
+| 0x770, 0x777 | Hardware P-states on, and their status | 1, 0 | The hardware selects the clock | Not tested |
 | 0x773 | Hardware P-state interrupts | 5 | Two notifications on | `hwpint`. No improvement |
 | 0x1FC | Power control | E4005B | Bit 1: C1E on. Bit 20: race to halt on (0) | `rthoff`. Race to halt off is worse |
 | 0xE2 | Package C-state control | 74008008 | Limit C10, locked. Bits 26 and 28: C1 demotion on. Bits 29 and 30: package demotion on | `c1demo`, `pkgdemo`. No improvement |
