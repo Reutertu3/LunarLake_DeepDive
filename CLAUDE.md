@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
+
+## Layout
+
+- `install.sh`, `uninstall.sh`: POSIX sh, for all distributions. `DESTDIR` stages files without root.
+- `etc/99-lnl-epb.rules`: the only permanent change (EPB 8).
+- `tools/lnl-lab`: root helper with a fixed command list. The sudo rule trusts it. Keep it small.
+- `tools/knobs.sh`, `tools/load.py`, `tools/decode.py`: run without root and call the helper.
+- `tools/light.py`: compares settings at a constant light load.
+- `gui/`: monitor program (Rust, egui). `src/data.rs` reads and decodes, `src/registers.rs` decodes MSRs, `src/main.rs` draws.
+  `LNL_LAB_CMD` replaces the helper in tests. The fields in `assets/pmt.tsv` come from `tools/pmt/`.
+- `tools/sleep.py`: suspends the computer and measures the battery use. `etc/lnl-wake-log`: systemd hook, logs each wake.
+- `docs/`: findings. `results/`: raw data, not in git.
+
+## Rules
+
+- Scope: SoC registers, firmware interfaces and kernel settings. Do not tune or discuss applications.
+- Do not modify the BIOS. Do not write firmware variables.
+- Do not add a general MSR write to `lnl-lab`. Add one named, range-checked setting that `restore` can cancel.
+- Do not put personal data in the repository: user names, paths, process lists, serial numbers, disk IDs.
+- The user runs all `sudo` commands, except `sudo -n lnl-lab`.
+- Write documents in ASD-STE100 style: short sentences, active voice, one instruction in each sentence.
+
+## Measurement
+
+- Change one setting at a time. Compare settings that differ in one value only.
+- Run mirrored order (A-B-B-A). Do not run measurements in parallel.
+- Reject a run if `decode.py --table` shows a warning.
+- Write "not tested" for a claim without data. Give all runs, not only the best run.
+
+## Checks
+
+    sh -n install.sh; sh -n uninstall.sh; bash -n tools/knobs.sh
+    python3 -B tools/decode.py --test; python3 -B tools/sleep.py --test; sh -n etc/lnl-wake-log
+    (cd gui && cargo test && cargo clippy -- -D warnings)
+    udevadm verify etc/99-lnl-epb.rules
+    DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab
+
+## Open items
+
+1. Sleep: 0.74 W with the SoC in S0i2.2 for 100 %. Find the consumer outside the SoC: `tools/sleep.py 1800`, one change at a time. Find the cause of the wake loops with `journalctl -t lnl-wake`.
+2. Built-in USB sleep, 5-minute runs: `SECS=300 tools/knobs.sh "usb on"`. The first result is about 0.3 W.
+3. `lpe on`: battery power in long runs. Then select an automatic method for battery use.
+4. `iwlmld power_scheme=3`.
+5. `intel_idle.table` values. Low priority: PC10 is already 94 %.
+
+Closed, do not repeat: undervolt, governors (`menu` is best), timer slack, lazy RCU, C1 and package demotion, race to halt, `hwpboost`, system services on LP-E cores, EPB 15, HFI and HWP interrupts, fabric limit, clock limits.

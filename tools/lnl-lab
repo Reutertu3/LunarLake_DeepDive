@@ -1,0 +1,210 @@
+#!/usr/bin/python3 -I
+"""Restricted root helper for Lunar Lake idle experiments. Install root-owned in /usr/local/sbin.
+
+  snap SECS          measure for 1..600 s, JSON on stdout (reads only)
+  stream SECS        one JSON sample each 1..60 s until the reader stops (reads only)
+  pmc                report of the power management controller: sleep states and what blocks them (reads only)
+  wake SECS          set the clock alarm to wake the computer in 60..43200 s (0 cancels)
+  regs               JSON of all registers in REGS, cpu0 and cpu4 (reads only)
+  msr HEX            read one MSR on cpu0 and cpu4
+  uv-test            try -10 mV on the core plane, read it back, set it to 0 again
+  oc-query           ask the OC mailbox (0x150) for capabilities and voltage offsets; sends only READ commands
+  set KNOB VALUE     epp 0-255 | epb 0-15 | governor menu|teo|ladder|nap |
+                     aspm default|powersave|powersupersave | hfi 0|1 | hwpint 0|1 |
+                     c1demo 0|1 | pkgdemo 0|1 (hardware selects lighter sleep states) |
+                     rthoff 0|1 (1 = no race to halt) | hwpboost 0|1 (higher clock after disk access) |
+                     lpe on|off (programs, graphics interrupt and kernel threads only on the LP-E cores) |
+                     pmdebug 0|1 (kernel log shows what ends a sleep) |
+                     uncore 8-46 (top fabric ratio, x100 MHz) |
+                     usb auto|on (sleep of built-in USB devices) |
+                     maxperf 20-100 (% of top clock) | pl1 5-37 | pl2 5-37 (watts)
+  restore            put every knob back to its value before the first 'set'
+Everything set here is lost at reboot. No other registers can be written.
+The only voltage ever written is -10 mV on plane 0, by uv-test, followed at once by 0.
+"""
+import base64, glob, json, os, sys, time
+CPU = '/sys/devices/system/cpu'
+STATE = '/run/lnl-lab.json'
+BAT = '/sys/class/power_supply/BAT0/'
+BL = '/sys/class/backlight/intel_backlight/actual_brightness'   # 0 when the display is off
+NCPU = os.cpu_count()
+
+def rd(p):
+    if p.startswith('pid:'): return ','.join(map(str, sorted(os.sched_getaffinity(int(p[4:])))))
+    try:
+        with open(p) as f: return f.read().strip()
+    except OSError: return None
+
+def wr(p, v):
+    if p.startswith('pid:'): return os.sched_setaffinity(int(p[4:]), {int(c) for c in v.split(',')})
+    with open(p, 'w') as f: f.write(str(v) or '\n')      # an empty line clears a CPU set
+
+def msr(cpu, reg, val=None):
+    fd = os.open(f'/dev/cpu/{cpu}/msr', os.O_RDONLY if val is None else os.O_WRONLY)
+    try:
+        if val is None: return int.from_bytes(os.pread(fd, 8, reg), 'little')
+        os.pwrite(fd, val.to_bytes(8, 'little'), reg)
+    finally: os.close(fd)
+
+def blob(p):
+    try:
+        with open(p, 'rb') as f: return base64.b64encode(f.read()).decode()
+    except OSError: return None
+
+def sample():
+    s = {'t': time.monotonic(), 'pmt': {}, 'msr': {}, 'files': {}}
+    for t in glob.glob('/sys/class/intel_pmt/telem*'): s['pmt'][rd(t + '/guid')] = blob(t + '/telem')
+    for r in (0x10, 0x60d, 0x3f9, 0x632):       # TSC, PC2, PC6, PC10
+        try: s['msr'][hex(r)] = msr(0, r)
+        except OSError: s['msr'][hex(r)] = None
+    fs = glob.glob('/sys/class/powercap/intel-rapl*:*/energy_uj') + glob.glob(CPU + '/cpuidle/low_power_idle_*_us') + [
+        BAT + 'energy_now', BAT + 'power_now', BL, '/proc/interrupts', '/sys/kernel/debug/dri/0000:00:02.0/i915_dmc_info',
+        '/sys/kernel/debug/pmc_core/substate_residencies', '/sys/firmware/acpi/platform_profile',
+        CPU + '/cpu0/cpufreq/energy_performance_preference', CPU + '/cpu0/power/energy_perf_bias',
+        CPU + '/cpuidle/current_governor', '/sys/module/pcie_aspm/parameters/policy']
+    for f in fs: s['files'][f] = rd(f)
+    return s
+
+def snap(secs):
+    a, bat = sample(), []
+    end = a['t'] + secs
+    while (left := end - time.monotonic()) > 0:  # one light read per 10 s; faster polling would disturb idle
+        time.sleep(min(10, left)); bat.append([rd(BAT + 'power_now'), rd(BL)])
+    json.dump({'ac': rd('/sys/class/power_supply/AC/online'), 'a': a, 'b': sample(), 'bat': bat}, sys.stdout)
+
+def stream(secs):
+    while True:
+        print(json.dumps(sample()), flush=True)      # a closed pipe ends the loop
+        time.sleep(secs)
+
+PMC = '/sys/kernel/debug/pmc_core/'
+def pmc():
+    for f in ('package_cstate_show', 'slp_s0_residency_usec', 'substate_residencies', 'substate_requirements', 'substate_status_registers',
+              'substate_live_status_registers', 'ltr_show', 'die_c6_us_show', 'pson_residency_usec'):
+        t = rd(PMC + f)
+        if t: print(f'##### {f}\n{t}\n')
+
+def wake(secs):
+    p = '/sys/class/rtc/rtc0/wakealarm'
+    if secs and rd(p): sys.exit('another program has set an alarm')
+    wr(p, f'+{secs}' if secs else 0)
+    print('alarm', rd(p) or 'off')
+
+REGS = (0x34, 0xce, 0xe2, 0x10a, 0x150, 0x194, 0x195, 0x198, 0x19c, 0x1a2, 0x1ad, 0x1ae, 0x1b0, 0x1b1, 0x1b2, 0x1fc, 0x601, 0x606, 0x610,
+        0x614, 0x620, 0x621, 0x648, 0x64b, 0x64c, 0x64f, 0x650, 0x651, 0x65c, 0x6b0, 0x6b1, 0x770, 0x771, 0x772, 0x773, 0x774, 0x777)
+
+def regs():
+    out = {}
+    for r in REGS:
+        for c in (0, 4):
+            try: out.setdefault(hex(r), []).append(f'{msr(c, r):016x}')
+            except OSError: out.setdefault(hex(r), []).append(None)
+    print(json.dumps(out))
+
+# Bit fields inside MSRs: register, mask, CPUs
+BIT = {'hfi': (0x1b2, 1 << 25, [0]), 'hwpint': (0x773, 0x5, list(range(NCPU))),
+       'c1demo': (0xe2, 1 << 26 | 1 << 28, list(range(NCPU))), 'pkgdemo': (0xe2, 1 << 29 | 1 << 30, list(range(NCPU))),
+       'rthoff': (0x1fc, 1 << 20, list(range(NCPU))), 'uncore': (0x620, 0x7f, [0])}
+FILES = {'epp': [f'{CPU}/cpu{c}/cpufreq/energy_performance_preference' for c in range(NCPU)],
+         'epb': [f'{CPU}/cpu{c}/power/energy_perf_bias' for c in range(NCPU)],
+         'governor': [CPU + '/cpuidle/current_governor'], 'aspm': ['/sys/module/pcie_aspm/parameters/policy']}
+WORDS = {'governor': ('menu', 'teo', 'ladder', 'nap'), 'aspm': ('default', 'powersave', 'powersupersave'),
+         'usb': ('auto', 'on'), 'lpe': ('on', 'off'), **dict.fromkeys(('c1demo', 'pkgdemo', 'rthoff', 'hwpboost', 'pmdebug'), ('0', '1')), 'hfi': ('0', '1'), 'hwpint': ('0', '1')}
+RANGE = {'epp': (0, 255), 'epb': (0, 15), 'maxperf': (20, 100), 'pl1': (5, 37), 'pl2': (5, 37), 'uncore': (8, 46)}
+RAPL = [f'/sys/class/powercap/{d}:0/constraint_%d_power_limit_uw' for d in ('intel-rapl', 'intel-rapl-mmio')]
+FILES['usb'] = [d + '/power/control' for d in sorted(glob.glob('/sys/bus/usb/devices/[0-9]*-[0-9]*'))
+                if ':' not in d and rd(d + '/removable') == 'fixed']
+# Everything that can move to the LP-E cores (CPU 4-7): path, value for on, value for off
+LPE = [(f'/sys/fs/cgroup/{s}.slice/cpuset.cpus', '4-7', '') for s in ('system', 'user')] + [('/sys/devices/virtual/workqueue/cpumask', 'f0', 'ff')]
+LPE += [(f'/proc/irq/{l.split(":")[0].strip()}/smp_affinity_list', '4-7', '0-7') for l in (rd('/proc/interrupts') or '').splitlines() if l.split()[-1] in ('xe', 'i915')]
+LPE += [('pid:' + p.split('/')[2], '4,5,6,7', '0,1,2,3,4,5,6,7') for p in glob.glob('/proc/[0-9]*/comm') if rd(p) == 'rcu_preempt']
+FILES['lpe'] = [x[0] for x in LPE]
+FILES['pmdebug'] = ['/sys/power/pm_debug_messages']
+FILES['hwpboost'] = [CPU + '/intel_pstate/hwp_dynamic_boost']
+FILES['maxperf'] = [CPU + '/intel_pstate/max_perf_pct']
+FILES['pl1'], FILES['pl2'] = [p % 0 for p in RAPL], [p % 1 for p in RAPL]
+
+def valid(knob, v):
+    if knob in RANGE: return v.isascii() and v.isdigit() and RANGE[knob][0] <= int(v) <= RANGE[knob][1]
+    return v in WORDS.get(knob, ())
+
+def current(knob):
+    if knob in BIT: return [msr(c, BIT[knob][0]) & BIT[knob][1] for c in BIT[knob][2]]
+    v = [rd(p) for p in FILES[knob]]
+    return [x[x.index('[') + 1:x.index(']')] for x in v] if knob == 'aspm' else v
+
+def apply(knob, vals):
+    if knob in BIT:
+        reg, mask, cpus = BIT[knob]
+        for c, v in zip(cpus, vals): msr(c, reg, msr(c, reg) & ~mask | v & mask)
+    else:
+        for p, v in zip(FILES[knob], vals): wr(p, v)
+
+def mailbox(plane, cmd, data=0):
+    msr(0, 0x150, 1 << 63 | plane << 40 | cmd << 32 | data)
+    for _ in range(100):
+        r = msr(0, 0x150)
+        if not r >> 63: break
+        time.sleep(0.001)
+    return r
+
+def uv_test():
+    for name, cmd, data in (('before', 0x10, 0), ('write -10 mV', 0x11, (-10 & 0x7ff) << 21), ('readback', 0x10, 0),
+                            ('write 0 mV', 0x11, 0), ('after', 0x10, 0)):
+        try:
+            r = mailbox(0, cmd, data); off = r >> 21 & 0x7ff; off -= 2048 if off > 1023 else 0
+            print(f'{name:13} {r:#018x} status={r >> 32 & 0xff:#x} offset={off / 1.024:.1f} mV')
+        except OSError as e: print(f'{name:13} {e.strerror}')
+
+def oc_query():
+    for plane in range(5):
+        try:
+            c = mailbox(plane, 0x01)   # 0x01 = read capabilities
+            print(f'plane {plane}: capabilities {c:#018x} status={c >> 32 & 0xff:#x}')
+            r = mailbox(plane, 0x10)   # 0x10 = read voltage offset
+            print(f'plane {plane}: {r:#018x} status={r >> 32 & 0xff:#x}' + (' TIMEOUT' if r >> 63 else ''))
+        except OSError as e: print(f'plane {plane}: {e.strerror}' + (' (rejected by the CPU)' if e.errno == 5 else ''))
+
+def main(a):
+    if a[:1] == ['snap'] and len(a) == 2 and a[1].isascii() and a[1].isdigit() and 1 <= int(a[1]) <= 600: return snap(int(a[1]))
+    if a[:1] == ['stream'] and len(a) == 2 and a[1].isascii() and a[1].isdigit() and 1 <= int(a[1]) <= 60:
+        try: return stream(int(a[1]))
+        except (BrokenPipeError, KeyboardInterrupt): os._exit(0)
+    if a == ['regs']: return regs()
+    if a == ['pmc']: return pmc()
+    if a[:1] == ['wake'] and len(a) == 2 and a[1].isascii() and a[1].isdigit() and (a[1] == '0' or 60 <= int(a[1]) <= 43200): return wake(int(a[1]))
+    if a[:1] == ['msr'] and len(a) == 2:
+        try: reg = int(a[1], 16)
+        except ValueError: sys.exit('bad register')
+        if not 0 <= reg <= 0xffffffff: sys.exit('bad register')
+        for c in (0, 4):
+            try: print(f'cpu{c} {reg:#x} {msr(c, reg):#018x}')
+            except OSError as e: print(f'cpu{c} {reg:#x} {e.strerror}')
+        return
+    if a == ['oc-query']: return oc_query()
+    if a == ['uv-test']: return uv_test()
+    if a[:1] == ['set'] and len(a) == 3 and valid(a[1], a[2]):
+        knob, v = a[1:]
+        orig = json.loads(rd(STATE) or '{}'); now = current(knob)
+        if knob not in orig: orig[knob] = now; wr(STATE, json.dumps(orig))
+        mask = 1 if knob == 'uncore' else BIT[knob][1] if knob in BIT else 0
+        if knob in ('pl1', 'pl2'): v = str(int(v) * 1000000)
+        want = [x[1 if v == 'on' else 2] for x in LPE] if knob == 'lpe' else [mask * int(v) if mask else v] * len(now)
+        try: apply(knob, want)
+        except OSError as e:
+            if knob not in BIT: raise
+            for c, x in zip(BIT[knob][2], now):      # undo a partial change; a rejected write must not stop 'restore' later
+                try: msr(c, BIT[knob][0], msr(c, BIT[knob][0]) & ~BIT[knob][1] | x)
+                except OSError: pass
+            if current(knob) == orig[knob]: del orig[knob]; wr(STATE, json.dumps(orig))
+            sys.exit(f'{knob}: the CPU rejected the write ({e.strerror})')
+        got = current(knob); print(knob, now, '->', got)
+        if knob in BIT and got != want: sys.exit(f'{knob}: the CPU ignored the write')
+        return
+    if a == ['restore']:
+        for k, v in json.loads(rd(STATE) or '{}').items(): apply(k, v); print(k, '->', current(k))
+        if os.path.exists(STATE): os.unlink(STATE)
+        return
+    sys.exit(__doc__)
+
+if __name__ == '__main__': main(sys.argv[1:])

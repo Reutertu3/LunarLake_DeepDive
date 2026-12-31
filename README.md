@@ -1,0 +1,106 @@
+# 🌙 Lunar Lake power optimization on Linux
+
+Decrease the power of Intel Core Ultra 200V (Lunar Lake) computers with **one safe setting**:
+EPB (Energy Performance Bias), from 6 to 8.
+
+| Battery power | EPB 6 (default) | EPB 8 | Change |
+|---|---:|---:|---:|
+| SoC power at idle, display on | 0.28–1.04 W | **0.12–0.19 W** | about −75 % |
+| Time in the deepest idle state (PC10), display on | 0–79 % | **91–94 %** | |
+| Battery power at idle, display on | 2.24–2.36 W | **2.10–2.13 W** | −8 % |
+| SoC power at a constant light load, display on | 1.13–1.22 W | **0.69–0.81 W** | −36 % |
+| SoC power at a constant light load, display off | 1.18–1.43 W | **0.61–0.92 W** | −44 % |
+
+> [!NOTE]
+> Test computer: ThinkPad T14s Gen 6, Core Ultra 7 258V, Linux 7.4. Results on other models can be different.
+
+![The monitor program shows the parts of the SoC that prevent deep idle](docs/monitor.png)
+
+## How it works
+
+The SoC can enter PC10 only when all its parts permit it. At EPB 6, the LP-E core cluster often does not.
+
+```mermaid
+flowchart LR
+    E6[EPB 6] --> A[LP-E cluster stays awake<br/>up to 1000 ms in each second] --> X[No PC10<br/>0.3 to 1.0 W]
+    E8[EPB 8] --> B[LP-E cluster sleeps<br/>awake for about 50 ms] --> P[PC10 for 91 to 94 %<br/>0.12 to 0.19 W]
+    P --> U{USB controller off?}
+    U -- yes --> D[S0i2.2, deepest]
+    U -- no --> L[S0i2.0, lightest]
+```
+
+## Quick start
+
+```sh
+sudo ./install.sh      # set EPB 8 now and at each boot
+sudo ./uninstall.sh    # remove all files and changes
+```
+
+You need Linux with udev. The script installs one udev rule. The rule has no effect on other CPU models.
+
+## Recommended settings
+
+| Setting | Value | Reason |
+|---|---|---|
+| Idle governor | `menu` | `nap` used 1.6 times and `teo` 2.6 times the idle power of `menu` |
+| TLP: `CPU_ENERGY_PERF_POLICY_ON_BAT` | `power` | Most work per joule at full load. Use `balance_power` for more speed |
+| TLP: `X_FORCE_EPB` | Do not set | TLP replaces the EPB value |
+| TLP: `USB_ALLOWLIST` | ID of the built-in camera | Refer to the subsequent text |
+
+**Check the camera.** TLP keeps each USB device awake that has an input interface. Some built-in cameras have one.
+One awake device prevents the two deepest platform states. With all built-in USB devices awake, the battery power
+was about 0.3 W higher (2.7 W, not 2.4 W). The monitor program shows these devices.
+Add the ID to a file in `/etc/tlp.d/`, for example `USB_ALLOWLIST="30c9:00f3"`. Then run `sudo tlp start`.
+
+## Monitor program
+
+```sh
+sudo ./install.sh --lab                              # root helper, sudo rule for 14 days
+cargo run --release --manifest-path gui/Cargo.toml   # needs Rust 1.85 or later
+```
+
+- **Overview**: SoC map, power, idle states, awake USB devices.
+- **Registers**: decoded values of 25 registers.
+- **Settings**: temporary changes, and one button for the recommended values. *Cancel all changes* or a restart removes
+  them. The page also shows which settings stay after a restart, and gives the commands for the others.
+
+**LP-E cores only** (`sudo lnl-lab set lpe on`) lets the P-cores sleep while you use the computer. SoC power decreased
+from 1.92 W to 1.55 W with an active screen. Work that uses all cores becomes about 46 % slower. A restart cancels it.
+
+The monitor itself wakes the SoC. Use the command-line tools to compare settings.
+
+## Measure
+
+1. Install the helper: `sudo ./install.sh --lab`
+2. Set the screen so that it does not dim or turn off.
+3. Disconnect the charger and close all applications.
+4. Start a test, for example `tools/knobs.sh "epb 6"`.
+5. Do not touch the computer until the table shows.
+
+```mermaid
+flowchart LR
+    G[gui<br/>monitor] --> H
+    K[knobs.sh<br/>idle] --> H
+    W[light.py<br/>light load] --> H
+    F[load.py<br/>full load] --> H
+    H[lnl-lab<br/>root helper, fixed command list] --> R[(Registers<br/>telemetry<br/>kernel settings)]
+```
+
+| Tool | Function |
+|---|---|
+| [`tools/knobs.sh`](tools/knobs.sh) | Compares settings at idle |
+| [`tools/light.py`](tools/light.py) | Compares settings at a constant light load |
+| [`tools/load.py`](tools/load.py) | Measures work per joule at full load |
+| [`tools/sleep.py`](tools/sleep.py) | Measures the battery use during sleep |
+| [`tools/decode.py`](tools/decode.py) | Shows what prevents deep idle and what wakes the SoC |
+| [`tools/lnl-lab`](tools/lnl-lab) | Root helper. Changes only the settings in its list |
+
+`sudo lnl-lab restore` or a restart cancels all test settings.
+
+## More information
+
+- [Findings](docs/findings.md): all measurements
+- [Undervolting](docs/undervolt.md): locked on the test computer
+
+`tools/pmt/` contains telemetry definitions from [Intel-PMT](https://github.com/intel/Intel-PMT) (Apache License 2.0).
+`gui/assets/` contains the Figtree font (SIL Open Font License).

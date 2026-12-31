@@ -1,0 +1,2 @@
+# Lunar Lake (family 6, model 0xBD): EPB 8 lets the LP-E cluster enter deep idle. Kernel default is 6.
+ACTION=="add|change", SUBSYSTEM=="cpu", ENV{MODALIAS}=="cpu:type:x86,ven0000fam0006mod00BD:*", ATTR{power/energy_perf_bias}="8"
