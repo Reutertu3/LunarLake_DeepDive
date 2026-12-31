@@ -1,22 +1,23 @@
 # 🌙 Lunar Lake power optimization on Linux
 
-Decrease the power of Intel Core Ultra 200V (Lunar Lake) computers with **one safe setting**:
-EPB (Energy Performance Bias), from 6 to 8.
+Decrease the power of Intel Core Ultra 200V (Lunar Lake) computers with two settings:
 
-| Battery power | EPB 6 (default) | EPB 8 | Change |
+- **EPB 8** (Energy Performance Bias, default 6) decreases the power while the computer is on. `install.sh` sets it.
+- **`nvme.noacpi=1`** (kernel parameter) decreases the power during sleep on some computers. [Test it first](#check-the-ssd).
+
+![Battery power. Sleep: 0.72 W by default, 0.26 W with nvme.noacpi=1. Idle with display on: 2.30 W with EPB 6, 2.12 W with EPB 8](docs/battery.svg)
+
+![SoC power, EPB 6 and EPB 8. Idle: 0.67 and 0.16 W. Light load, display on: 1.18 and 0.75 W. Light load, display off: 1.31 and 0.74 W](docs/soc.svg)
+
+| Range of all runs, charger disconnected | Default | Recommended | Change |
 |---|---:|---:|---:|
-| SoC power at idle, display on | 0.28–1.04 W | **0.12–0.19 W** | about −75 % |
+| Sleep | 0.70–0.74 W | **0.24–0.28 W** | −64 % |
+| Battery use during sleep | 1.2–1.3 % per hour | **0.4–0.5 % per hour** | |
+| Whole computer at idle, display on | 2.24–2.36 W | **2.10–2.13 W** | −8 % |
+| SoC at idle, display on | 0.28–1.04 W | **0.12–0.19 W** | −77 % |
 | Time in the deepest idle state (PC10), display on | 0–79 % | **91–94 %** | |
-| Battery power at idle, display on | 2.24–2.36 W | **2.10–2.13 W** | −8 % |
-| SoC power at a constant light load, display on | 1.13–1.22 W | **0.69–0.81 W** | −36 % |
-| SoC power at a constant light load, display off | 1.18–1.43 W | **0.61–0.92 W** | −44 % |
-
-A kernel parameter for the SSD decreases the power during **sleep**:
-
-| Battery power during sleep | Default | `nvme.noacpi=1` | Change |
-|---|---:|---:|---:|
-| 30-minute runs | 0.70–0.74 W | **0.24–0.28 W** | −64 % |
-| Battery use | 1.2–1.3 % per hour | **0.4–0.5 % per hour** | |
+| SoC at a constant light load, display on | 1.13–1.22 W | **0.69–0.81 W** | −36 % |
+| SoC at a constant light load, display off | 1.18–1.43 W | **0.61–0.92 W** | −44 % |
 
 > [!NOTE]
 > Test computer: ThinkPad T14s Gen 6, Core Ultra 7 258V, Linux 7.4. Results on other models can be different.
@@ -59,7 +60,9 @@ One awake device prevents the two deepest platform states. With all built-in USB
 was about 0.3 W higher (2.7 W, not 2.4 W). The monitor program shows these devices.
 Add the ID to a file in `/etc/tlp.d/`, for example `USB_ALLOWLIST="30c9:00f3"`. Then run `sudo tlp start`.
 
-**Check the SSD.** The firmware can tell Linux to shut the SSD down for each sleep. On the test computer, the firmware
+### Check the SSD
+
+The firmware can tell Linux to shut the SSD down for each sleep. On the test computer, the firmware
 has no power switch for the SSD port. The SSD then uses more power than in its own low-power state.
 
 1. Look for this message: `journalctl -k -b -g "simple suspend"`. If there is no message, you do not need the parameter.
@@ -68,7 +71,8 @@ has no power switch for the SSD port. The SSD then uses more power than in its o
 4. Measure two times with the parameter and two times without it: `python3 -B tools/sleep.py 1800`
 5. Keep the parameter only if the power is lower. On some computers it is higher.
 
-`tools/sleep.py` needs the helper from the next section. Refer to [the findings](docs/findings.md#sleep-s2idle).
+`tools/sleep.py` needs the helper from the next section. Refer to [the findings](docs/findings.md#sleep-s2idle)
+and the [report to Lenovo](docs/lenovo-report.md).
 
 ## Monitor program
 
@@ -110,6 +114,7 @@ flowchart LR
 | [`tools/light.py`](tools/light.py) | Compares settings at a constant light load |
 | [`tools/load.py`](tools/load.py) | Measures work per joule at full load |
 | [`tools/sleep.py`](tools/sleep.py) | Measures the battery use during sleep |
+| [`tools/charts.py`](tools/charts.py) | Draws the two graphs |
 | [`tools/decode.py`](tools/decode.py) | Shows what prevents deep idle and what wakes the SoC |
 | [`tools/lnl-lab`](tools/lnl-lab) | Root helper. Changes only the settings in its list |
 
