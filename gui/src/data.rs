@@ -268,7 +268,19 @@ pub fn permanent() -> Vec<(&'static str, Option<String>)> {
             v.push(("Sleep of the built-in camera (TLP)", (!missing.is_empty()).then(|| add(format!("USB_ALLOWLIST=\"{}\"", all.trim())))));
         }
     }
+    if ssd_keeps_power() {
+        let set = read("/sys/module/nvme/parameters/noacpi").as_deref() == Some("Y");
+        v.push(("Low-power SSD sleep (kernel parameter, test it first: refer to README)", (!set).then(|| "nvme.noacpi=1".to_owned())));
+    }
     v
+}
+
+/// True if the firmware has no power switch for the port of an NVMe SSD. A shutdown for sleep then does not remove its power.
+fn ssd_keeps_power() -> bool {
+    let ssds = fs::read_dir("/sys/class/nvme").into_iter().flatten().flatten();
+    ssds.filter_map(|e| fs::canonicalize(e.path().join("device")).ok()).any(|d| {
+        d.parent().is_some_and(|port| port.join("firmware_node").exists() && !port.join("firmware_node/power_resources_D3hot").exists())
+    })
 }
 
 fn tlp_value(conf: &str, key: &str) -> String {

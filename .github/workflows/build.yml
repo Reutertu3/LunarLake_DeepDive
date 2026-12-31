@@ -1,0 +1,34 @@
+# Builds the monitor in Debian 12 (glibc 2.36), thus the program starts on all newer distributions.
+# A push to main tests the build. A tag, for example v0.1.0, also makes a release.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['gui/**', 'tools/**', 'etc/**', '*.sh', '.github/workflows/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the scripts
+        run: |
+          sh -n install.sh; sh -n uninstall.sh; sh -n etc/lnl-wake-log; bash -n tools/knobs.sh
+          python3 -B tools/decode.py --test; python3 -B tools/sleep.py --test
+          DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab
+      - name: Build
+        run: docker run --rm -v "$PWD:/src" -w /src/gui rust:1-bookworm sh -c 'cargo test --release --locked && cargo build --release --locked'
+      - name: Package
+        run: |
+          V=lnl-monitor-${GITHUB_REF_NAME}-x86_64
+          objdump -T gui/target/release/lnl-monitor | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+          git archive --prefix="$V/" --add-file=gui/target/release/lnl-monitor -o "$V.tar" HEAD
+          tar -tvf "$V.tar" | grep -E 'lnl-monitor$|install.sh'
+          gzip -9 "$V.tar"; sha256sum "$V.tar.gz" | tee "$V.tar.gz.sha256"
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" lnl-monitor-*.tar.gz lnl-monitor-*.sha256 --title "$GITHUB_REF_NAME" --generate-notes

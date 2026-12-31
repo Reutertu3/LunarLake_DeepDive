@@ -405,7 +405,7 @@ impl App {
                     ui.add_space(12.0);
                 }
                 ui.label(RichText::new("After a restart").font(strong(16.0)));
-                ui.label(RichText::new("These settings stay only if they are installed. This program does not install them.").color(MUTED));
+                ui.label(RichText::new("These settings stay only if they are installed. This program does not install them. Copy gives the command or the parameter.").color(MUTED));
                 for (name, todo) in &self.permanent {
                     ui.horizontal(|ui| {
                         ui.label(*name);
@@ -413,7 +413,7 @@ impl App {
                             None => drop(ui.label(RichText::new("Installed").color(MUTED))),
                             Some(cmd) => {
                                 ui.label(RichText::new("Not installed").color(MOON));
-                                if ui.button("Copy command").on_hover_text(cmd).clicked() {
+                                if ui.button("Copy").on_hover_text(cmd).clicked() {
                                     ui.ctx().copy_text(cmd.clone());
                                 }
                             }
