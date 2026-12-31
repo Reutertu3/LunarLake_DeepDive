@@ -233,6 +233,7 @@ One sleep of 2971 s had 2969 s of hardware sleep (99.9 %). At least 70 % of that
 | 7 | none | 100 % | 370 mWh, 0.74 W, 1.29 % per hour |
 
 Hardware sleep was 99.9 % in all runs. Bluetooth was off in runs 1 to 4. Wi-Fi makes no difference.
+The BIOS option *Always On USB* was off in all runs. Thus it is not the cause of the remaining 0.26 W.
 
 **The SSD setting decreases the sleep power by about 64 %.** Runs 1 to 4 also had the kernel parameters for lazy RCU.
 Run 7 did not. Thus runs 5, 6 and 7 differ only in `nvme.noacpi=1`, and lazy RCU has no effect during sleep.
