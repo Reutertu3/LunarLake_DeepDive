@@ -12,6 +12,8 @@ case $1 in
     irq=$(cat /sys/power/pm_wakeup_irq 2>/dev/null) || irq=
     [ -z "$irq" ] || irq="$irq $(cat "/sys/kernel/irq/$irq/actions" 2>/dev/null)"
     src=$(list | comm -13 $S.src - | cut -d' ' -f1 | tr '\n' ' ')
-    logger -t lnl-wake "slept $(($(date +%s) - $(cat $S.time))) s, hardware sleep $((($(hw) - $(cat $S.hw)) / 1000000)) s, battery $((($(cat $S.bat) - $(bat)) / 1000)) mWh, interrupt: ${irq:-none}, sources: ${src:-none}" ;;
+    h="$((($(hw) - $(cat $S.hw)) / 1000000)) s"
+    case $h in -*) h='not known (hibernated)' ;; esac      # hibernation sets the counter to 0
+    logger -t lnl-wake "slept $(($(date +%s) - $(cat $S.time))) s, hardware sleep $h, battery $((($(cat $S.bat) - $(bat)) / 1000)) mWh, interrupt: ${irq:-none}, sources: ${src:-none}" ;;
 esac
 exit 0
