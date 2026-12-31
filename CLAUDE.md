@@ -40,7 +40,7 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
 
 ## Open items
 
-1. Sleep: `nvme.noacpi=1` decreases 0.72 W to 0.26 W. Do the control run without it. Then find the last 0.26 W, one change at a time: *Always On USB*, keyboard light. Not Wi-Fi. Find the cause of the wake loops with `journalctl -t lnl-wake`.
+1. Sleep: `nvme.noacpi=1` decreases 0.73 W to 0.26 W (confirmed). Find the last 0.26 W, one change at a time: *Always On USB*, keyboard light. Not Wi-Fi. Find the cause of the wake loops with `journalctl -t lnl-wake`.
 2. Built-in USB sleep, 5-minute runs: `SECS=300 tools/knobs.sh "usb on"`. The first result is about 0.3 W.
 3. `lpe on`: battery power in long runs. Then select an automatic method for battery use.
 4. `iwlmld power_scheme=3`.
