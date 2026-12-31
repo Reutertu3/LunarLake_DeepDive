@@ -14,10 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check the scripts
+        shell: bash
         run: |
+          trap 'echo "::error::failed: $BASH_COMMAND"' ERR
           sh -n install.sh; sh -n uninstall.sh; sh -n etc/lnl-wake-log; bash -n tools/knobs.sh
           python3 -B tools/decode.py --test; python3 -B tools/sleep.py --test
-          DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab
+          DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab 2>&1 | sed 's/^ERROR: /::error::/'
       - name: Build
         run: docker run --rm -v "$PWD:/src" -w /src/gui rust:1-bookworm sh -c 'cargo test --release --locked && cargo build --release --locked'
       - name: Package
