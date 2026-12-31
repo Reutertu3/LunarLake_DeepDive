@@ -13,6 +13,7 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
   `LNL_LAB_CMD` replaces the helper in tests. The fields in `assets/pmt.tsv` come from `tools/pmt/`.
 - `tools/sleep.py`: suspends the computer and measures the battery use. `etc/lnl-wake-log`: systemd hook, logs each wake.
 - `tools/charts.py`: draws `docs/battery.svg` and `docs/soc.svg`. Add new runs there and in `docs/findings.md`.
+- `.github/workflows/build.yml`: checks and builds each push. A `v*` tag makes a release.
 - `docs/`: findings, report to Lenovo. `results/`: raw data, not in git.
 
 ## Rules
@@ -41,7 +42,7 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
 
 ## Open items
 
-1. Sleep: `nvme.noacpi=1` decreases 0.73 W to 0.26 W (confirmed). Find the last 0.26 W, one change at a time: keyboard light. Not Wi-Fi, not *Always On USB*. Find the cause of the wake loops with `journalctl -t lnl-wake`.
+1. Sleep: `nvme.noacpi=1` decreases 0.73 W to 0.26 W (confirmed). The last 0.26 W is not Wi-Fi, *Always On USB* or the keyboard light. Next: one full night on battery, then the wake loops. Find the cause of the wake loops with `journalctl -t lnl-wake`.
 2. Built-in USB sleep, 5-minute runs: `SECS=300 tools/knobs.sh "usb on"`. The first result is about 0.3 W.
 3. `lpe on`: battery power in long runs. Then select an automatic method for battery use.
 4. `iwlmld power_scheme=3`.

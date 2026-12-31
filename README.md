@@ -77,7 +77,7 @@ and the [report to Lenovo](docs/lenovo-report.md).
 ## Monitor program
 
 ```sh
-sudo ./install.sh --lab                              # root helper, sudo rule for 14 days
+sudo ./install.sh --lab                              # root helper, permission for 14 days
 cargo run --release --manifest-path gui/Cargo.toml   # needs Rust 1.85 or later
 ```
 
