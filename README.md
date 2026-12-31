@@ -76,10 +76,16 @@ and the [report to Lenovo](docs/lenovo-report.md).
 
 ## Monitor program
 
+Download `lnl-monitor-*.tar.gz` from [Releases](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest). It works on
+x86-64 distributions with glibc 2.36 or later (for example Debian 12, Ubuntu 24.04, Fedora 37) and a Wayland or X11 desktop.
+
 ```sh
-sudo ./install.sh --lab                              # root helper, permission for 14 days
-cargo run --release --manifest-path gui/Cargo.toml   # needs Rust 1.85 or later
+tar xf lnl-monitor-*.tar.gz && cd lnl-monitor-*/
+sudo ./install.sh --lab     # EPB 8, root helper, permission for 14 days. Needs Python 3 and sudo
+./lnl-monitor
 ```
+
+To build it: `cargo run --release --manifest-path gui/Cargo.toml` (needs a current Rust version).
 
 - **Overview**: SoC map, power, idle states, awake USB devices.
 - **Registers**: decoded values of 25 registers.
@@ -125,5 +131,8 @@ flowchart LR
 - [Findings](docs/findings.md): all measurements
 - [Undervolting](docs/undervolt.md): locked on the test computer
 
+## License
+
+[MIT](LICENSE), with these exceptions:
 `tools/pmt/` contains telemetry definitions from [Intel-PMT](https://github.com/intel/Intel-PMT) (Apache License 2.0).
 `gui/assets/` contains the Figtree font (SIL Open Font License).

@@ -21,13 +21,17 @@ jobs:
           python3 -B tools/decode.py --test; python3 -B tools/sleep.py --test
           DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab 2>&1 | sed 's/^ERROR: /::error::/'
       - name: Build
-        run: docker run --rm -v "$PWD:/src" -w /src/gui rust:1-bookworm sh -c 'cargo test --release --locked && cargo build --release --locked'
+        run: docker run --rm -v "$PWD:/src" -w /src/gui rust:1-bookworm sh -ec '
+            cargo test --release --locked
+            cargo build --release --locked
+            cd /usr/local/cargo/registry/src/*/
+            for f in */LICENSE* */LICENCE* */COPYING*; do [ ! -f "$f" ] || { echo "=== $f"; cat "$f"; echo; }; done > /src/gui/target/release/THIRD-PARTY.txt'
       - name: Package
         run: |
           V=lnl-monitor-${GITHUB_REF_NAME}-x86_64
           objdump -T gui/target/release/lnl-monitor | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
-          git archive --prefix="$V/" --add-file=gui/target/release/lnl-monitor -o "$V.tar" HEAD
-          tar -tvf "$V.tar" | grep -E 'lnl-monitor$|install.sh'
+          git archive --prefix="$V/" --add-file=gui/target/release/lnl-monitor --add-file=gui/target/release/THIRD-PARTY.txt -o "$V.tar" HEAD
+          tar -tvf "$V.tar" | grep -E 'lnl-monitor$|install.sh|THIRD-PARTY|/LICENSE$'
           gzip -9 "$V.tar"; sha256sum "$V.tar.gz" | tee "$V.tar.gz.sha256"
       - name: Release
         if: github.ref_type == 'tag'
