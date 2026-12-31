@@ -134,7 +134,7 @@ One earlier test is not included. Its last default run was 13.7 W, with an unkno
 | 0x1B2, 0x773 | HFI and HWP interrupts | No improvement |
 | 0x150, 0x194, 0x195 | Voltage | Locked. Refer to [Undervolting](undervolt.md) |
 
-A read of about 100 more MSRs showed no new switch. Seven telemetry regions have no public definition. One region
+A scan found 752 readable registers and no new switch. Refer to the [complete list](registers.md). Seven telemetry regions have no public definition. One region
 (GUID 0x11646436) repeats the PC10 counter 16 times. The other regions gave no useful data.
 
 ## Settings that are not tested yet

@@ -129,6 +129,7 @@ flowchart LR
 ## More information
 
 - [Findings](docs/findings.md): all measurements
+- [Registers](docs/registers.md): all registers that the scan found, with their function and test result
 - [Undervolting](docs/undervolt.md): locked on the test computer
 
 ## License
