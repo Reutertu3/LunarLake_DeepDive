@@ -220,14 +220,25 @@ Another 8 runs are not included, because the computer was used.
 
 One sleep of 2971 s had 2969 s of hardware sleep (99.9 %). At least 70 % of that time was in S0i2.2.
 
-`tools/sleep.py 1800`, display off, charger disconnected, one run:
+`tools/sleep.py 1800`, charger disconnected, all runs. The battery sensor has steps of 10 mWh (0.02 W):
 
-| Sleep | Hardware sleep | S0i2.2 | Battery |
-|---|---|---|---|
-| 1797 s | 99.9 % | 100 % | 370 mWh, **0.74 W**, 1.29 % per hour |
+| Run | Wi-Fi | Hardware sleep | S0i2.2 | Battery |
+|---|---|---|---|---|
+| 1 | on | 99.9 % | 100 % | 370 mWh, **0.74 W**, 1.29 % per hour |
+| 2 | off | 99.9 % | 100 % | 360 mWh, 0.72 W, 1.26 % per hour |
+| 3 | off | 99.9 % | 100 % | 360 mWh, 0.72 W, 1.26 % per hour |
+| 4 | on | 99.9 % | 100 % | 350 mWh, **0.70 W**, 1.22 % per hour |
+
+Wi-Fi makes no difference. Bluetooth was off in all runs.
 
 The SoC was in its deepest state for the full time. No deeper SoC state is available to software. Thus the next step is to
-examine the parts outside the SoC: SSD, Wi-Fi, USB ports, keyboard light and the embedded controller. Not tested yet.
+examine the parts outside the SoC: SSD, USB ports, keyboard light and the embedded controller. Not tested yet.
+
+**The SSD is the next candidate.** The firmware requests "simple suspend" for it. Thus Linux shuts the SSD down for each sleep
+and does not use its low-power state. But the ACPI data of the SSD port shows no power resource. The Thunderbolt ports have one.
+Thus the SSD possibly stays powered. Its state during sleep is not measured yet. `nvme.noacpi=1` selects the
+low-power state of the SSD. Not tested. On [some computers](https://community.frame.work/t/high-power-drain-when-suspended-due-to-acpi-table-with-workaround/85433)
+it increases the drain.
 
 - A [ThinkPad T14s Gen 6 owner](https://discussion.fedoraproject.org/t/thinkpad-t14s-g6-intel-high-battery-drain-during-suspend-1-3-h-f42/165042)
   reports the same value: 1.3 % per hour.

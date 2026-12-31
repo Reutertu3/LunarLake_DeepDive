@@ -2,15 +2,16 @@
 # systemd-sleep hook: writes the cause of each wake to the system log. Show: journalctl -t lnl-wake
 S=/run/lnl-wake
 hw() { cat /sys/kernel/debug/pmc_core/slp_s0_residency_usec 2>/dev/null || echo 0; }   # last_hw_sleep overflows after 71 minutes
+bat() { cat /sys/class/power_supply/BAT0/energy_now 2>/dev/null || echo 0; }
 list() { for w in /sys/class/wakeup/*; do echo "$(cat "$w/name") $(cat "$w/active_count")"; done 2>/dev/null | sort; }
 case $1 in
   pre)
     echo 1 > /sys/power/pm_debug_messages      # the kernel log then shows the interrupt that ends the sleep
-    date +%s > $S.time; hw > $S.hw; list > $S.src ;;
+    date +%s > $S.time; hw > $S.hw; bat > $S.bat; list > $S.src ;;
   post)
     irq=$(cat /sys/power/pm_wakeup_irq 2>/dev/null) || irq=
     [ -z "$irq" ] || irq="$irq $(cat "/sys/kernel/irq/$irq/actions" 2>/dev/null)"
     src=$(list | comm -13 $S.src - | cut -d' ' -f1 | tr '\n' ' ')
-    logger -t lnl-wake "slept $(($(date +%s) - $(cat $S.time))) s, hardware sleep $((($(hw) - $(cat $S.hw)) / 1000000)) s, interrupt: ${irq:-none}, sources: ${src:-none}" ;;
+    logger -t lnl-wake "slept $(($(date +%s) - $(cat $S.time))) s, hardware sleep $((($(hw) - $(cat $S.hw)) / 1000000)) s, battery $((($(cat $S.bat) - $(bat)) / 1000)) mWh, interrupt: ${irq:-none}, sources: ${src:-none}" ;;
 esac
 exit 0
