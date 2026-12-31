@@ -235,9 +235,16 @@ The SoC was in its deepest state for the full time. No deeper SoC state is avail
 examine the parts outside the SoC: SSD, USB ports, keyboard light and the embedded controller. Not tested yet.
 
 **The SSD is the next candidate.** The firmware requests "simple suspend" for it. Thus Linux shuts the SSD down for each sleep
-and does not use its low-power state. But the ACPI data of the SSD port shows no power resource. The Thunderbolt ports have one.
-Thus the SSD possibly stays powered. Its state during sleep is not measured yet. `nvme.noacpi=1` selects the
-low-power state of the SSD. Not tested. On [some computers](https://community.frame.work/t/high-power-drain-when-suspended-due-to-acpi-table-with-workaround/85433)
+and does not use its low-power state. This saves the most power if the computer then removes the power of the SSD.
+
+- The kernel log of a sleep shows the SSD and its port (`RP05`) in D3hot, not in D3cold. The Thunderbolt parts are in D3cold.
+- The ACPI tables contain a power switch for the ports `RP02` and `RP04`, but not for `RP05`. The name of that table is `LnlM_Rvp`,
+  which is an Intel reference board. `_PS3` of `RP05` calls a method that does not exist for this port.
+  Thus Linux has no ACPI method to remove the power of the SSD.
+- Not known: if the hardware removes the power without Linux, and how much power this SSD uses after a shutdown.
+
+To see the states: `echo "file drivers/pci/pci-driver.c +p" > /proc/dynamic_debug/control` as root, then sleep one time.
+`nvme.noacpi=1` selects the low-power state of the SSD. Not tested. On [some computers](https://community.frame.work/t/high-power-drain-when-suspended-due-to-acpi-table-with-workaround/85433)
 it increases the drain.
 
 - A [ThinkPad T14s Gen 6 owner](https://discussion.fedoraproject.org/t/thinkpad-t14s-g6-intel-high-battery-drain-during-suspend-1-3-h-f42/165042)
