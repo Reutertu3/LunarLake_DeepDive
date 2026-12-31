@@ -207,4 +207,8 @@ def main(a):
         return
     sys.exit(__doc__)
 
-if __name__ == '__main__': main(sys.argv[1:])
+if __name__ == '__main__':
+    # sudo-rs (Ubuntu 26.04) has no NOTAFTER in its rules. Thus the helper also checks its own installation date.
+    if time.time() - os.path.getmtime(__file__) > 14 * 86400 and sys.argv[1:] != ['restore']:
+        sys.exit('The 14-day permission expired. Run: sudo ./install.sh --lab')
+    main(sys.argv[1:])

@@ -23,7 +23,10 @@ if [ "${1:-}" = --lab ]; then
   T=$(mktemp); trap 'rm -f "$T"' EXIT
   END=$(/usr/bin/python3 -c 'import time; print(time.strftime("%Y%m%d%H%M%SZ", time.gmtime(time.time() + 14*86400)))')
   echo "$U ALL=(root) NOTAFTER=$END NOPASSWD: /usr/local/sbin/lnl-lab" > "$T"
-  visudo -cf "$T" >/dev/null || die "this sudo version rejects the rule"
+  if ! visudo -cf "$T" >/dev/null 2>&1; then      # sudo-rs has no NOTAFTER: the helper itself stops after 14 days
+    sed -i 's/ NOTAFTER=[0-9]*Z//' "$T"
+    visudo -cf "$T" >/dev/null || die "this sudo version rejects the rule"
+  fi
   mkdir -p "$D/usr/local/sbin" "$D/etc/sudoers.d"
   install -m 755 tools/lnl-lab "$D/usr/local/sbin/lnl-lab"
   install -m 440 "$T" "$D/etc/sudoers.d/lnl-lab"
@@ -31,7 +34,7 @@ if [ "${1:-}" = --lab ]; then
     mkdir -p "$D/usr/lib/systemd/system-sleep"
     install -m 755 etc/lnl-wake-log "$D/usr/lib/systemd/system-sleep/lnl-wake-log"
   fi
-  echo "Installed lnl-lab. The sudo rule for $U expires at $END."
+  echo "Installed lnl-lab. The permission for $U expires at $END."
 fi
 
 mkdir -p "$D/etc/udev/rules.d"

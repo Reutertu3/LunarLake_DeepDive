@@ -439,7 +439,7 @@ impl App {
 
 /// Tells the user how to correct a helper failure.
 fn explain(e: &str) -> String {
-    if e.contains("password") || e.contains("not found") || e.contains("not allowed") {
+    if e.contains("password") || e.contains("not found") || e.contains("not allowed") || e.contains("expired") {
         "The helper is not installed, or its 14-day permission expired. Run: sudo ./install.sh --lab".into()
     } else if e.starts_with("Restricted root helper") {
         "The installed helper is an old version. Run: sudo ./install.sh --lab".into()
