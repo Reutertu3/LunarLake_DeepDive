@@ -47,6 +47,11 @@ pcieport 0000:00:1c.4: PCI PM: Sleep power state: D3hot
 
 The name `LnlM_Rvp` refers to an Intel reference board. The port assignment of that board possibly remained in this firmware.
 
+The [Intel datasheet](https://cdrdv2-public.intel.com/829568/829568-004.pdf) (document 829568, revision 004) supports this request:
+
+- Section 11.4.5: for Modern Standby, the platform devices must be "at RTD3 (or disabled)".
+- Section 20.1, table 65: both PCIe controllers support RTD3.
+
 ## Request
 
 Please make one of these changes in a BIOS update:

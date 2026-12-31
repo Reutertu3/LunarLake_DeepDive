@@ -128,6 +128,7 @@ flowchart LR
 
 ## More information
 
+- [Lunar Lake architecture](docs/LunarLake.md): block diagram, cores, variants, power states
 - [Findings](docs/findings.md): all measurements
 - [Registers](docs/registers.md): all registers that the scan found, with their function and test result
 - [Undervolting](docs/undervolt.md): locked on the test computer
