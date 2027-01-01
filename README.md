@@ -10,9 +10,22 @@ Longer battery life for Intel Core Ultra 200V computers, with measured results.
 [![Release](https://img.shields.io/github/v/release/Reutertu3/LunarLake_DeepDive?color=0068b5)](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0068b5)](LICENSE)
 
-[Quick start](#quick-start) | [Results](#results) | [Sleep](#sleep) | [Settings](#recommended-settings) | [Monitor](#monitor-program) | [Measure](#measure) | [Documents](#documents)
+[Test setup](#test-setup) | [Quick start](#quick-start) | [Results](#results) | [Sleep](#sleep) | [Settings](#recommended-settings) | [Monitor](#monitor-program) | [Measure](#measure) | [Documents](#documents)
 
 </div>
+
+## Test setup
+
+All results come from one computer. Other models can give different results.
+
+| Part | Data |
+|---|---|
+| Computer | Lenovo ThinkPad T14s Gen 6, BIOS 1.17 (N4IET31W) |
+| Processor | Intel Core Ultra 7 258V: 4 P-cores, 4 LP-E cores, 32 GB LPDDR5X-8533 |
+| SSD | Lexar NM790, 2 TB, firmware 18950 |
+| Battery, display | 57 Wh, 1920 × 1200 |
+| System | Arch Linux with CachyOS kernel 7.4, KDE Plasma 6.8, TLP 1.12 alpha |
+| Conditions | Charger disconnected, constant brightness, each setting measured two or more times |
 
 ## Quick start
 
@@ -38,9 +51,7 @@ You need Linux with udev. The script installs one udev rule, which has no effect
 **Why EPB 8 helps:** the SoC can enter its deepest idle state (PC10) only when all its parts permit it. At EPB 6, the LP-E core
 cluster is often awake. At EPB 8, it sleeps, and PC10 increases from 0–79 % to 91–94 % of the time.
 
-> [!NOTE]
-> Test computer: ThinkPad T14s Gen 6, Core Ultra 7 258V, Linux 7.4, charger disconnected. Results on other models can be different.
-> [Findings](docs/findings.md) contains all runs.
+[Findings](docs/findings.md) contains all runs.
 
 ## Sleep
 
