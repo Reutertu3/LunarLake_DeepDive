@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="etc/lnl-monitor.svg" alt="Pixel drawing of the Lunar Lake chip" width="128">
+<img src="etc/lnl-monitor.png" alt="Pixel drawing of a processor" width="128">
 
 # Lunar Lake power optimization on Linux
 
@@ -100,7 +100,6 @@ sudo ./install.sh --lab     # EPB 8, program, root helper, permission for 14 day
 ```
 
 Start *Lunar Lake Monitor* from the application menu.
-Release 0.1.0 does not have the menu entry, the tray icon and the *Sleep* page. Build the program to get them.
 
 It shows the SoC map, power, idle states, awake USB devices and 25 registers. The *Sleep* page checks the sleep settings
 and measures the battery use during sleep. The program can also change settings temporarily.

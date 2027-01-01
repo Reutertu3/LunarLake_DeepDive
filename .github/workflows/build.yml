@@ -19,6 +19,7 @@ jobs:
           trap 'echo "::error::failed: $BASH_COMMAND"' ERR
           sh -n install.sh; sh -n uninstall.sh; sh -n etc/lnl-wake-log; bash -n tools/knobs.sh
           python3 -B tools/decode.py --test; python3 -B tools/sleep.py --test
+          install -m 755 /dev/null lnl-monitor     # the installer must also find the icon and the menu entry
           DESTDIR=$(mktemp -d) LAB_USER=test ./install.sh --lab 2>&1 | sed 's/^ERROR: /::error::/'
       - name: Build
         run: |
