@@ -258,9 +258,9 @@ pub fn permanent() -> Vec<(&'static str, Option<String>)> {
         files.push("/etc/tlp.conf".into());
         let conf: String = files.iter().filter_map(|p| fs::read_to_string(p).ok()).map(|s| s + "\n").collect();
         let add = |line: String| format!("echo '{line}' | sudo tee -a /etc/tlp.conf && sudo tlp start");
-        let epp = tlp_value(&conf, "CPU_ENERGY_PERF_POLICY_ON_BAT");
+        let epp = conf_value(&conf, "CPU_ENERGY_PERF_POLICY_ON_BAT");
         v.push(("Efficient energy preference on battery (TLP)", (epp != "power").then(|| add("CPU_ENERGY_PERF_POLICY_ON_BAT=power".into()))));
-        let allow = tlp_value(&conf, "USB_ALLOWLIST");
+        let allow = conf_value(&conf, "USB_ALLOWLIST");
         let ids = input_usb();
         if !ids.is_empty() {
             let missing: Vec<_> = ids.iter().filter(|i| !allow.split_whitespace().any(|a| a == *i)).cloned().collect();
@@ -283,7 +283,57 @@ fn ssd_keeps_power() -> bool {
     })
 }
 
-fn tlp_value(conf: &str, key: &str) -> String {
+/// Sleep settings: name, true if it is good, state.
+pub fn sleep_checks() -> Vec<(&'static str, bool, String)> {
+    let kind = read("/sys/power/mem_sleep").unwrap_or_default();
+    let disk = read("/sys/power/disk").unwrap_or_default();
+    let ssd = match (ssd_keeps_power(), read("/sys/module/nvme/parameters/noacpi").as_deref() == Some("Y")) {
+        (false, _) => (true, "No problem found"),
+        (true, true) => (true, "Low: nvme.noacpi=1 is set"),
+        (true, false) => (false, "Possibly high: test nvme.noacpi=1 (refer to README)"),
+    };
+    let hibernation = if disk.is_empty() || disk.contains("[disabled]") {
+        (false, "Blocked by a program with secret memory, or by the kernel")
+    } else if read("/proc/swaps").is_none_or(|s| s.lines().count() < 2) {
+        (false, "Not available: no swap space")
+    } else if read("/sys/power/resume").is_none_or(|r| r == "0:0") {
+        (false, "Not available: no resume device")
+    } else {
+        (true, "Available")
+    };
+    let conf = Command::new("systemd-analyze").args(["cat-config", "systemd/sleep.conf"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    let delay = conf_value(&conf.unwrap_or_default(), "HibernateDelaySec");
+    let count = |f: &str| read_num(&format!("/sys/power/suspend_stats/{f}")).unwrap_or(0.0);
+    vec![
+        ("Sleep type", kind.contains("[s2idle]"), if kind.contains("[s2idle]") { "s2idle".into() } else { format!("Not s2idle: {kind}") }),
+        ("SSD power during sleep", ssd.0, ssd.1.into()),
+        ("Hibernation", hibernation.0, hibernation.1.into()),
+        ("Hibernation after sleep", !delay.is_empty(), if delay.is_empty() { "No time limit is set".into() } else { format!("After {delay}") }),
+        ("Sleeps since the last start", count("fail") == 0.0, format!("{} ({} failed)", count("success"), count("fail"))),
+    ]
+}
+
+/// Suspends the computer for `secs` with tools/sleep.py and sends its report.
+pub fn sleep_test(secs: u32, wake: impl Fn() + Send + 'static) -> Receiver<Result<String, String>> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let run = Command::new("python3").args(["-B", "-c", include_str!("../../tools/sleep.py"), &secs.to_string()]).stdin(Stdio::null()).output();
+        let _ = tx.send(match run {
+            Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).trim().to_owned()),
+            // The first line has the reason. A Python traceback has it in the last line.
+            Ok(o) => Err({
+                let e = String::from_utf8_lossy(&o.stderr);
+                let line = if e.starts_with("Traceback") { e.lines().last() } else { e.lines().next() };
+                line.unwrap_or("The sleep test failed").to_owned()
+            }),
+            Err(e) => Err(format!("python3 did not start: {e}")),
+        });
+        wake();
+    });
+    rx
+}
+
+fn conf_value(conf: &str, key: &str) -> String {
     let last = conf.lines().rev().find_map(|l| l.trim().strip_prefix(key)?.strip_prefix('='));
     last.unwrap_or("").split('#').next().unwrap_or("").trim().trim_matches('"').to_owned()
 }
@@ -337,10 +387,10 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn last_tlp_value_wins() {
+    fn last_conf_value_wins() {
         let c = "#USB_ALLOWLIST=\"1:1\"\nUSB_ALLOWLIST=\"2:2\"\nUSB_ALLOWLIST=\"3:3 4:4\" # x\nUSB_ALLOWLIST_X=5\n";
-        assert_eq!(tlp_value(c, "USB_ALLOWLIST"), "3:3 4:4");
-        assert_eq!(tlp_value(c, "CPU"), "");
+        assert_eq!(conf_value(c, "USB_ALLOWLIST"), "3:3 4:4");
+        assert_eq!(conf_value(c, "CPU"), "");
     }
 
     #[test]

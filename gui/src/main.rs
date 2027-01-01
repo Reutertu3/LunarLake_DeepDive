@@ -6,7 +6,10 @@ use data::{Decoder, Event, Frame, Stream};
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontFamily, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use serde_json::Value;
-use std::collections::{BTreeMap, VecDeque};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::mpsc::Receiver,
+};
 
 // Night sky, moonlight for "awake", blue for data.
 const NIGHT_TOP: Color32 = Color32::from_rgb(0x22, 0x31, 0x55);
@@ -63,6 +66,7 @@ const BEST: [(&str, &str); 4] = [("epb", "8"), ("epp", "255"), ("governor", "men
 enum Tab {
     Overview,
     Registers,
+    Sleep,
     Settings,
 }
 
@@ -81,6 +85,9 @@ struct App {
     settings: BTreeMap<&'static str, String>,
     permanent: Vec<(&'static str, Option<String>)>,
     awake_usb: Vec<String>,
+    checks: Vec<(&'static str, bool, String)>,
+    sleeping: Option<Receiver<Result<String, String>>>,
+    slept: Option<Result<String, String>>,
     notice: Option<(bool, String)>,
 }
 
@@ -94,6 +101,7 @@ impl App {
             history: VecDeque::new(),
             tab: match std::env::args().nth(1).as_deref() {
                 Some("registers") => Tab::Registers,
+                Some("sleep") => Tab::Sleep,
                 Some("settings") => Tab::Settings,
                 _ => Tab::Overview,
             },
@@ -106,13 +114,21 @@ impl App {
             settings: data::settings(),
             permanent: data::permanent(),
             awake_usb: data::awake_usb(),
+            checks: data::sleep_checks(),
+            sleeping: None,
+            slept: None,
             notice: None,
         }
     }
 
     fn pump(&mut self, ctx: &egui::Context) {
+        if let Some(r) = self.sleeping.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.sleeping = None;
+            self.slept = Some(r);
+            self.checks = data::sleep_checks();
+        }
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
-        let run = !self.paused && (focused || !self.follow_focus) && self.error.is_none();
+        let run = !self.paused && (focused || !self.follow_focus) && self.error.is_none() && self.sleeping.is_none();
         if !run {
             self.stream = None;
             self.last = None; // a gap must not become one long sample
@@ -148,15 +164,16 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Lunar Lake monitor").font(strong(19.0)));
             ui.add_space(20.0);
-            for (t, n) in [(Tab::Overview, "Overview"), (Tab::Registers, "Registers"), (Tab::Settings, "Settings")] {
+            for (t, n) in [(Tab::Overview, "Overview"), (Tab::Registers, "Registers"), (Tab::Sleep, "Sleep"), (Tab::Settings, "Settings")] {
                 if ui.add(egui::Button::new(n).selected(self.tab == t).min_size(vec2(88.0, 30.0))).clicked() {
                     self.tab = t;
                     self.permanent = data::permanent();
                     self.settings = data::settings();
+                    self.checks = data::sleep_checks();
                 }
             }
-            if self.stream.is_none() && self.error.is_none() {
-                ui.label(RichText::new(if self.paused { "Paused" } else { "Paused until you select this window" }).color(MOON));
+            if self.stream.is_none() && self.error.is_none() && self.sleeping.is_none() {
+                ui.label(RichText::new("Paused").color(MOON)).on_hover_text(if self.paused { "Select Resume to continue" } else { "Select this window to continue" });
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(if self.paused { "Resume" } else { "Pause" }).clicked() {
@@ -322,6 +339,51 @@ impl App {
                 }
             }
         });
+    }
+
+    fn sleep(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            ui.label(RichText::new("Sleep settings").font(strong(17.0)));
+            ui.add_space(6.0);
+            egui::Grid::new("checks").num_columns(2).spacing([36.0, 12.0]).show(ui, |ui| {
+                for (name, good, state) in &self.checks {
+                    ui.label(RichText::new(*name).color(MUTED));
+                    ui.label(RichText::new(state).color(if *good { TEXT } else { MOON }));
+                    ui.end_row();
+                }
+            });
+        });
+        ui.add_space(14.0);
+        let mut secs = None;
+        card(ui, |ui| {
+            ui.label(RichText::new("Sleep test").font(strong(17.0)));
+            ui.label("The computer sleeps and then wakes by itself. Save your work and disconnect the charger first. Do not touch the computer during the test.");
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                for (s, name, help) in [(60, "Test sleep for 1 minute", "Shows if the SoC reaches its deep sleep state"), (1800, "Measure power for 30 minutes", "Also shows the battery use")] {
+                    if ui.add_enabled(self.sleeping.is_none(), egui::Button::new(name).min_size(vec2(0.0, 32.0))).on_hover_text(help).clicked() {
+                        secs = Some(s);
+                    }
+                }
+            });
+            ui.add_space(8.0);
+            match (&self.sleeping, &self.slept) {
+                (Some(_), _) => drop(ui.label(RichText::new("The test runs.").color(MOON))),
+                (_, Some(Err(e))) => drop(ui.label(RichText::new(explain(e)).color(MOON))),
+                (_, Some(Ok(report))) => {
+                    // the last line is the conclusion
+                    let (facts, verdict) = report.rsplit_once('\n').unwrap_or(("", report));
+                    ui.label(RichText::new(verdict).font(strong(15.0)));
+                    ui.label(RichText::new(facts).color(MUTED));
+                }
+                _ => {}
+            }
+        });
+        if let Some(s) = secs {
+            let c = ui.ctx().clone();
+            self.slept = None;
+            self.sleeping = Some(data::sleep_test(s, move || c.request_repaint()));
+        }
     }
 
     fn set_best(&mut self) {
@@ -615,6 +677,7 @@ impl eframe::App for App {
             match self.tab {
                 Tab::Overview => drop(egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.overview(ui))),
                 Tab::Registers => self.registers(ui),
+                Tab::Sleep => drop(egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.sleep(ui))),
                 Tab::Settings => self.settings(ui),
             }
         });

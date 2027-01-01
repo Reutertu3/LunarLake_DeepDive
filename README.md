@@ -69,7 +69,7 @@ in its own low-power state. Refer to [the cause](docs/findings.md#sleep-s2idle) 
 
 1. Run `journalctl -k -b -g "simple suspend"`. If there is no message, you do not need the parameter.
 2. Save your work. Add `nvme.noacpi=1` to the kernel command line for one start only.
-3. [Install the helper](#measure). Make sure that the computer wakes correctly: `tools/sleep.py 60`
+3. [Install the helper](#measure). Make sure that the computer wakes correctly: `tools/sleep.py 60`, or the *Sleep* page of the [monitor](#monitor-program)
 4. Run `tools/sleep.py 1800` two times with the parameter and two times without it. Keep it only if the power is lower.
 
 ## Recommended settings
@@ -94,7 +94,8 @@ sudo ./install.sh --lab     # EPB 8, root helper, permission for 14 days
 ./lnl-monitor
 ```
 
-It shows the SoC map, power, idle states, awake USB devices and 25 registers. It can also change settings temporarily.
+It shows the SoC map, power, idle states, awake USB devices and 25 registers. The *Sleep* page checks the sleep settings
+and measures the battery use during sleep. The program can also change settings temporarily.
 *Cancel all changes* or a restart removes them. To build it: `cargo run --release --manifest-path gui/Cargo.toml`
 
 ## Measure
