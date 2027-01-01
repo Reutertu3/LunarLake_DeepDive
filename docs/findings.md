@@ -317,24 +317,11 @@ At 0.26 W, sleep for 23.5 h would use about 6100 mWh (calculated). The image had
 
 </details>
 
-**You need:**
+**To set it up:** [Sleep, then hibernate](hibernate.md).
 
-1. Swap space, and the kernel parameters `resume=` and `resume_offset=`. For a swap file on ext4, the offset is the first `physical_offset` from `filefrag -v`.
-2. A time limit. Without it, the computer hibernates only when the battery is almost empty:
-
-   ```ini
-   # /etc/systemd/sleep.conf.d/hibernate.conf
-   [Sleep]
-   HibernateDelaySec=2h
-   HibernateOnACPower=no
-   ```
-
-3. "Sleep, then hibernate" in the desktop settings. KDE uses normal sleep without a message if hibernation is not available.
-4. No program with secret memory (`memfd_secret`). If `/sys/power/disk` shows `[disabled]`, search for `secretmem` in `/proc/*/maps` as root.
-
-> [!CAUTION]
-> Hibernation writes the memory to the disk. Without disk encryption, a person with the disk can read this data.
-> systemd also writes the EFI variable `HibernateLocation` and removes it after the start.
+- KDE uses normal sleep without a message if hibernation is not available.
+- One program with secret memory (`memfd_secret`) is sufficient to prevent hibernation.
+- systemd writes the EFI variable `HibernateLocation` and removes it after the start.
 
 ## Measurement rules
 

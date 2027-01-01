@@ -43,7 +43,7 @@ low-power cores sleep more between small tasks, and the full chip can rest.
 |---|---|---|
 | **EPB 8** (default: 6) | Idle: SoC −77 %, whole computer −8 % | `install.sh` |
 | **`nvme.noacpi=1`** | Sleep: −64 % on the test computer | Kernel parameter. [Test it first](#check-the-ssd) |
-| **Hibernation after 2 hours** | One day with the lid closed: 1 % of the battery, not 11 % (calculated) | [systemd setting](#sleep-with-hibernation) |
+| **Hibernation after 2 hours** | One day with the lid closed: 1 % of the battery, not 11 % (calculated) | [Instructions](docs/hibernate.md) |
 
 ## Results
 
@@ -63,15 +63,7 @@ cluster is often awake. At EPB 8, it sleeps, and PC10 increases from 0–79 % to
 ![Battery use, calculated from measured values. After one day, sleep only uses 6.2 Wh (11 % of the battery). Sleep with hibernation after 2 hours uses 0.7 Wh (1 %). Hibernation uses less than sleep after 42 minutes](docs/hibernate.svg)
 
 Sleep wakes quickly, but always uses power. Hibernation uses almost no power, but starts slowly. Use the two together:
-
-```ini
-# /etc/systemd/sleep.conf.d/hibernate.conf
-[Sleep]
-HibernateDelaySec=2h
-HibernateOnACPower=no
-```
-
-Then select "sleep, then hibernate" in the desktop settings. You also need [swap space and two kernel parameters](docs/findings.md#hibernation-after-sleep).
+[how to set it up](docs/hibernate.md).
 
 > [!CAUTION]
 > Hibernation writes the memory to the disk. Without disk encryption, a person with the disk can read this data.
@@ -149,6 +141,7 @@ The tools run without root. They call the root helper `lnl-lab`, which changes o
 - [Architecture](docs/LunarLake.md): block diagram, cores, variants, power states
 - [Findings](docs/findings.md): all measurements
 - [Registers](docs/registers.md): all registers that the scan found, with function and test result
+- [Sleep, then hibernate](docs/hibernate.md): how to set it up
 - [Undervolting](docs/undervolt.md): locked on the test computer
 
 ## License
@@ -156,4 +149,4 @@ The tools run without root. They call the root helper `lnl-lab`, which changes o
 [MIT](LICENSE). `tools/pmt/` contains definitions from [Intel-PMT](https://github.com/intel/Intel-PMT) (Apache License 2.0).
 `gui/assets/` contains the Figtree font (SIL Open Font License).
 
-Intel and the Intel logo are trademarks of Intel Corporation. This project has no connection with Intel.
+Intel is a trademark of Intel Corporation. This project has no connection with Intel.
