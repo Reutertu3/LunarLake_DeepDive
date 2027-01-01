@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws docs/battery.svg and docs/soc.svg from the runs in docs/findings.md, and the block diagram docs/lunarlake.svg.  charts.py [--dark]   (--dark: only the dark colors)"""
+"""Draws docs/battery.svg and docs/soc.svg from the runs in docs/findings.md, docs/hibernate.svg and the block diagram docs/lunarlake.svg.  charts.py [--dark]   (--dark: only the dark colors)"""
 import sys
 from pathlib import Path
 CHARTS = {   # file: title, axis maximum, axis step, {group: [(setting, runs in watts)]}; the second setting is the recommended one
@@ -20,7 +20,8 @@ X0, X1, W = 170, 610, 760
 def css(c):
     return (f".bg{{fill:{c['bg']}}}text{{fill:{c['ink']}}}.m{{fill:{c['muted']}}}.g{{stroke:{c['grid']}}}.wire{{stroke:{c['wire']}}}" +
             ''.join(f'.{k}{{fill:{c[k]}}}' for k in ('tile', 'part', 'cpu', 'mem')) +
-            ''.join(f".b{i}{{fill:{c[f'b{i}']}}}.d{i}{{fill:{c[f'd{i}']};stroke:{c['bg']}}}" for i in (0, 1)))
+            ''.join(f".b{i}{{fill:{c[f'b{i}']}}}.d{i}{{fill:{c[f'd{i}']};stroke:{c['bg']}}}" for i in (0, 1)) +
+            ''.join(f'.l{i}{{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke:{c[k]}}}' for i, k in enumerate(('d0', 'b1'))))
 
 def mean(v): return sum(v) / len(v) + 1e-9      # 1.175 becomes 1.18, as in the tables
 
@@ -47,6 +48,32 @@ def frame(w, h, title, sub, body, dark):
             f'<style>text{{font:13px system-ui,"Segoe UI",Helvetica,Arial,sans-serif}}.t{{font-size:17px;font-weight:600}}.h,.v{{font-weight:600}}.d0,.d1{{stroke-width:1.5}}.wire{{stroke-width:3}}{style}</style>'
             f'<rect class="bg" width="{w}" height="{h}" rx="8"/><text x="20" y="30" class="t">{title}</text>'
             f'<text x="20" y="50" class="m">{sub}</text>{body}</svg>\n')
+
+def hibernate(dark=False, sleep=.26, cycle=.18, delay=2, full=57.4):     # W, Wh for one hibernation cycle, h, Wh. Runs: docs/findings.md
+    out = []
+    def panel(x0, title, hours, top, xstep, ystep, labels):
+        x = lambda h: x0 + 350 * h / hours
+        y = lambda e: 300 - 200 * e / top
+        out.append(f'<text x="{x0}" y="82" class="h">{title}</text>')
+        for i in range(int(top / ystep) + 1):
+            out.append(f'<path class="g" d="M{x0} {y(i * ystep):.1f}h350"/><text class="m" x="{x0 - 8}" y="{y(i * ystep) + 4.5:.1f}" text-anchor="end">{i * ystep:g}{" Wh" if i else ""}</text>')
+        for h in range(0, hours + 1, xstep):
+            out.append(f'<text class="m" x="{x(h):.1f}" y="320" text-anchor="middle">{h} h</text>')
+        both = sleep * delay + cycle
+        for i, line in enumerate(([(0, 0), (hours, sleep * hours)], [(0, 0), (delay, sleep * delay), (delay, both), (hours, both)])):
+            out.append(f'<path class="l{i}" d="M{"L".join(f"{x(h):.1f} {y(e):.1f}" for h, e in line)}"/>')
+        for h, e, anchor, bold, text in labels:
+            out.append(f'<text x="{x(h):.1f}" y="{y(e):.1f}" text-anchor="{anchor}" class="{("n", "v")[bold]}">{text}</text>')
+        return x, y
+    day = [sleep * 24, sleep * delay + cycle]
+    note = [f'{e:.1f} Wh, {100 * e / full:.0f} % of the battery' for e in day]
+    panel(64, 'One day', 24, 7, 6, 2, [(16.5, 5.35, 'end', 1, 'Sleep only'), (16.5, 4.75, 'end', 0, note[0]),
+                                       (24, 1.62, 'end', 1, 'With hibernation'), (24, 1.02, 'end', 0, note[1])])
+    equal = delay + cycle / sleep
+    x, y = panel(500, 'The first 4 hours', 4, 1.25, 1, .5, [(3.7, 1.06, 'end', 1, 'Sleep only'), (4, .57, 'end', 1, 'With hibernation'),
+        (delay - .08, .6, 'end', 0, 'Hibernation starts'), (equal - .08, .77, 'end', 0, f'Equal after {60 * cycle / sleep:.0f} more minutes')])
+    out.append(f'<circle class="d1" cx="{x(equal):.1f}" cy="{y(sleep * equal):.1f}" r="5"/>')
+    return frame(880, 340, 'Battery use: sleep only, and hibernation after 2 hours', f'Calculated from measured values: {sleep} W during sleep, {1000 * cycle:.0f} mWh for one hibernation with the next start. Lower is better.', ''.join(out), dark)
 
 def diagram(dark=False):
     out = []
@@ -83,4 +110,5 @@ def diagram(dark=False):
 if __name__ == '__main__':
     for f, args in CHARTS.items():
         (Path(__file__).parent.parent / 'docs' / f'{f}.svg').write_text(svg(*args, dark='--dark' in sys.argv))
-    (Path(__file__).parent.parent / 'docs' / 'lunarlake.svg').write_text(diagram('--dark' in sys.argv))
+    for f, draw in (('lunarlake', diagram), ('hibernate', hibernate)):
+        (Path(__file__).parent.parent / 'docs' / f'{f}.svg').write_text(draw('--dark' in sys.argv))

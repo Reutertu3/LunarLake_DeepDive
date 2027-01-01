@@ -289,7 +289,7 @@ Sleep uses about 0.26 W. Hibernation turns the computer off, and has a fixed cos
 | Sleep, then hibernation: hibernation part | 84437 s (23.5 h) | 180 mWh | Write the image, 23.5 h off, start, read the image |
 
 - At 0.26 W, sleep for 23.5 h would use about 6100 mWh (calculated).
-- One cycle costs 150 to 180 mWh. Thus hibernation uses less than sleep after about 40 minutes (calculated).
+- One cycle costs 150 to 180 mWh. Thus hibernation uses less than sleep after 35 to 42 minutes (calculated).
 - The image had 7.3 GiB. The restoration was slower than a normal start. The time was not measured.
 - EPB stays at 8 after hibernation.
 

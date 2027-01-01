@@ -1,40 +1,18 @@
-# 🌙 Lunar Lake power optimization on Linux
+<div align="center">
 
-Decrease the power of Intel Core Ultra 200V (Lunar Lake) computers with two settings:
+<img src="docs/intel.svg" alt="Intel" width="150">
 
-- **EPB 8** (Energy Performance Bias, default 6) decreases the power while the computer is on. `install.sh` sets it.
-- **`nvme.noacpi=1`** (kernel parameter) decreases the power during sleep on some computers. [Test it first](#check-the-ssd).
+# Lunar Lake power optimization on Linux
 
-![Battery power. Sleep: 0.72 W by default, 0.26 W with nvme.noacpi=1. Idle with display on: 2.30 W with EPB 6, 2.12 W with EPB 8](docs/battery.svg)
+Longer battery life for Intel Core Ultra 200V computers, with measured results.
 
-![SoC power, EPB 6 and EPB 8. Idle: 0.67 and 0.16 W. Light load, display on: 1.18 and 0.75 W. Light load, display off: 1.31 and 0.74 W](docs/soc.svg)
+[![Build](https://github.com/Reutertu3/LunarLake_DeepDive/actions/workflows/build.yml/badge.svg)](https://github.com/Reutertu3/LunarLake_DeepDive/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/Reutertu3/LunarLake_DeepDive?color=0068b5)](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0068b5)](LICENSE)
 
-| Range of all runs, charger disconnected | Default | Recommended | Change |
-|---|---:|---:|---:|
-| Sleep | 0.70–0.74 W | **0.24–0.28 W** | −64 % |
-| Battery use during sleep | 1.2–1.3 % per hour | **0.4–0.5 % per hour** | |
-| Whole computer at idle, display on | 2.24–2.36 W | **2.10–2.13 W** | −8 % |
-| SoC at idle, display on | 0.28–1.04 W | **0.12–0.19 W** | −77 % |
-| Time in the deepest idle state (PC10), display on | 0–79 % | **91–94 %** | |
-| SoC at a constant light load, display on | 1.13–1.22 W | **0.69–0.81 W** | −36 % |
-| SoC at a constant light load, display off | 1.18–1.43 W | **0.61–0.92 W** | −44 % |
+[Quick start](#quick-start) | [Results](#results) | [Sleep](#sleep) | [Settings](#recommended-settings) | [Monitor](#monitor-program) | [Measure](#measure) | [Documents](#documents)
 
-> [!NOTE]
-> Test computer: ThinkPad T14s Gen 6, Core Ultra 7 258V, Linux 7.4. Results on other models can be different.
-
-![The monitor program shows the parts of the SoC that prevent deep idle](docs/monitor.png)
-
-## How it works
-
-The SoC can enter PC10 only when all its parts permit it. At EPB 6, the LP-E core cluster often does not.
-
-| | EPB 6 (default) | EPB 8 |
-|---|---|---|
-| LP-E core cluster | Awake for up to 1000 ms in each second | Awake for about 50 ms in each second |
-| PC10 | 0 to 79 % of the time | 91 to 94 % of the time |
-| SoC power at idle | 0.28 to 1.04 W | **0.12 to 0.19 W** |
-
-In PC10, the USB controller sets the depth: S0i2.2 (deepest) when it is off, S0i2.0 (lightest) when it is on.
+</div>
 
 ## Quick start
 
@@ -43,95 +21,117 @@ sudo ./install.sh      # set EPB 8 now and at each boot
 sudo ./uninstall.sh    # remove all files and changes
 ```
 
-You need Linux with udev. The script installs one udev rule. The rule has no effect on other CPU models.
+You need Linux with udev. The script installs one udev rule, which has no effect on other CPU models.
+
+| Change | Effect | How |
+|---|---|---|
+| **EPB 8** (default: 6) | SoC at idle: −77 % | `install.sh` |
+| **`nvme.noacpi=1`** | Sleep: −64 % on the test computer | Kernel parameter. [Test it first](#check-the-ssd) |
+| **Hibernation after 2 hours** | One day with the lid closed: 1 % of the battery, not 11 % (calculated) | [systemd setting](#sleep-with-hibernation) |
+
+## Results
+
+![Battery power. Sleep: 0.72 W by default, 0.26 W with nvme.noacpi=1. Idle with display on: 2.30 W with EPB 6, 2.12 W with EPB 8](docs/battery.svg)
+
+![SoC power, EPB 6 and EPB 8. Idle: 0.67 and 0.16 W. Light load, display on: 1.18 and 0.75 W. Light load, display off: 1.31 and 0.74 W](docs/soc.svg)
+
+**Why EPB 8 helps:** the SoC can enter its deepest idle state (PC10) only when all its parts permit it. At EPB 6, the LP-E core
+cluster is often awake. At EPB 8, it sleeps, and PC10 increases from 0–79 % to 91–94 % of the time.
+
+> [!NOTE]
+> Test computer: ThinkPad T14s Gen 6, Core Ultra 7 258V, Linux 7.4, charger disconnected. Results on other models can be different.
+> [Findings](docs/findings.md) contains all runs.
+
+## Sleep
+
+### Sleep with hibernation
+
+![Battery use, calculated from measured values. After one day, sleep only uses 6.2 Wh (11 % of the battery). Sleep with hibernation after 2 hours uses 0.7 Wh (1 %). Hibernation uses less than sleep after 42 minutes](docs/hibernate.svg)
+
+Sleep wakes quickly, but always uses power. Hibernation uses almost no power, but starts slowly. Use the two together:
+
+```ini
+# /etc/systemd/sleep.conf.d/hibernate.conf
+[Sleep]
+HibernateDelaySec=2h
+HibernateOnACPower=no
+```
+
+Then select "sleep, then hibernate" in the desktop settings. You also need [swap space and two kernel parameters](docs/findings.md#hibernation-after-sleep).
+
+> [!CAUTION]
+> Hibernation writes the memory to the disk. Without disk encryption, a person with the disk can read this data.
+
+### Check the SSD
+
+Some firmware tells Linux to shut the SSD down for each sleep, but cannot remove its power. The SSD then uses more power than
+in its own low-power state. Refer to [the cause](docs/findings.md#sleep-s2idle) and the [report to Lenovo](docs/lenovo-report.md).
+
+1. Run `journalctl -k -b -g "simple suspend"`. If there is no message, you do not need the parameter.
+2. Save your work. Add `nvme.noacpi=1` to the kernel command line for one start only.
+3. [Install the helper](#measure). Make sure that the computer wakes correctly: `tools/sleep.py 60`
+4. Run `tools/sleep.py 1800` two times with the parameter and two times without it. Keep it only if the power is lower.
 
 ## Recommended settings
 
 | Setting | Value | Reason |
 |---|---|---|
-| Idle governor | `menu` | `nap` used 1.6 times and `teo` 2.6 times the idle power of `menu` |
-| TLP: `CPU_ENERGY_PERF_POLICY_ON_BAT` | `power` | Most work per joule at full load. Use `balance_power` for more speed |
+| Idle governor | `menu` | `nap` used 1.6 times and `teo` 2.6 times the idle power |
+| TLP: `CPU_ENERGY_PERF_POLICY_ON_BAT` | `power` | Most work per joule at full load. For more speed: `balance_power` |
 | TLP: `X_FORCE_EPB` | Do not set | TLP replaces the EPB value |
-| TLP: `USB_ALLOWLIST` | ID of the built-in camera | Refer to the subsequent text |
-
-**Check the camera.** TLP keeps each USB device awake that has an input interface. Some built-in cameras have one.
-One awake device prevents the two deepest platform states. With all built-in USB devices awake, the battery power
-was about 0.3 W higher (2.7 W, not 2.4 W). The monitor program shows these devices.
-Add the ID to a file in `/etc/tlp.d/`, for example `USB_ALLOWLIST="30c9:00f3"`. Then run `sudo tlp start`.
-
-### Check the SSD
-
-The firmware can tell Linux to shut the SSD down for each sleep. On the test computer, the firmware
-has no power switch for the SSD port. The SSD then uses more power than in its own low-power state.
-
-1. Look for this message: `journalctl -k -b -g "simple suspend"`. If there is no message, you do not need the parameter.
-2. Save your work. Add `nvme.noacpi=1` to the kernel command line for one start only.
-3. Make sure that the computer wakes correctly: `python3 -B tools/sleep.py 60`
-4. Measure two times with the parameter and two times without it: `python3 -B tools/sleep.py 1800`
-5. Keep the parameter only if the power is lower. On some computers it is higher.
-
-`tools/sleep.py` needs the helper from the next section. Refer to [the findings](docs/findings.md#sleep-s2idle)
-and the [report to Lenovo](docs/lenovo-report.md).
-
-### Hibernate after a long sleep
-
-Sleep uses about 0.26 W. Hibernation uses less than sleep after about 40 minutes. In one test, 23.5 hours of hibernation used 180 mWh.
-systemd can change from sleep to hibernation after a time limit. Refer to [the instructions](docs/findings.md#hibernation-after-sleep).
+| TLP: `USB_ALLOWLIST` | ID of the built-in camera, for example `"30c9:00f3"` | TLP can keep the camera awake. This prevents the two deepest platform states and costs about 0.3 W |
 
 ## Monitor program
 
-Download `lnl-monitor-*.tar.gz` from [Releases](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest). It works on
-x86-64 distributions with glibc 2.36 or later (for example Debian 12, Ubuntu 24.04, Fedora 37) and a Wayland or X11 desktop.
+![The monitor program shows the parts of the SoC that prevent deep idle](docs/monitor.png)
+
+Download `lnl-monitor-*.tar.gz` from [Releases](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest).
+You need an x86-64 distribution with glibc 2.36 or later, Python 3, sudo, and a Wayland or X11 desktop.
 
 ```sh
 tar xf lnl-monitor-*.tar.gz && cd lnl-monitor-*/
-sudo ./install.sh --lab     # EPB 8, root helper, permission for 14 days. Needs Python 3 and sudo
+sudo ./install.sh --lab     # EPB 8, root helper, permission for 14 days
 ./lnl-monitor
 ```
 
-To build it: `cargo run --release --manifest-path gui/Cargo.toml` (needs a current Rust version).
-
-- **Overview**: SoC map, power, idle states, awake USB devices.
-- **Registers**: decoded values of 25 registers.
-- **Settings**: temporary changes, and one button for the recommended values. *Cancel all changes* or a restart removes
-  them. The page also shows which settings stay after a restart, and gives the commands for the others.
-
-**LP-E cores only** (`sudo lnl-lab set lpe on`) lets the P-cores sleep while you use the computer. SoC power decreased
-from 1.92 W to 1.55 W with an active screen. Work that uses all cores becomes about 46 % slower. A restart cancels it.
-
-The monitor itself wakes the SoC. Use the command-line tools to compare settings.
+It shows the SoC map, power, idle states, awake USB devices and 25 registers. It can also change settings temporarily.
+*Cancel all changes* or a restart removes them. To build it: `cargo run --release --manifest-path gui/Cargo.toml`
 
 ## Measure
 
 1. Install the helper: `sudo ./install.sh --lab`
-2. Set the screen so that it does not dim or turn off.
-3. Disconnect the charger and close all applications.
-4. Start a test, for example `tools/knobs.sh "epb 6"`.
-5. Do not touch the computer until the table shows.
-
-The tools run without root. They call the root helper `lnl-lab`, which has a fixed command list.
-
-| Tool | Function |
-|---|---|
-| [`tools/knobs.sh`](tools/knobs.sh) | Compares settings at idle |
-| [`tools/light.py`](tools/light.py) | Compares settings at a constant light load |
-| [`tools/load.py`](tools/load.py) | Measures work per joule at full load |
-| [`tools/sleep.py`](tools/sleep.py) | Measures the battery use during sleep |
-| [`tools/charts.py`](tools/charts.py) | Draws the graphs and the block diagram |
-| [`tools/decode.py`](tools/decode.py) | Shows what prevents deep idle and what wakes the SoC |
-| [`tools/lnl-lab`](tools/lnl-lab) | Root helper. Changes only the settings in its list |
+2. Disconnect the charger. Close all applications. Keep the display on.
+3. Start a test, for example `tools/knobs.sh "epb 6"`. Do not touch the computer until the table shows.
 
 `sudo lnl-lab restore` or a restart cancels all test settings.
 
-## More information
+<details>
+<summary><b>All tools</b></summary>
 
-- [Lunar Lake architecture](docs/LunarLake.md): block diagram, cores, variants, power states
+The tools run without root. They call the root helper `lnl-lab`, which changes only the settings in its list.
+
+| Tool | Function |
+|---|---|
+| [`knobs.sh`](tools/knobs.sh) | Compares settings at idle |
+| [`light.py`](tools/light.py) | Compares settings at a constant light load |
+| [`load.py`](tools/load.py) | Measures work per joule at full load |
+| [`sleep.py`](tools/sleep.py) | Measures the battery use during sleep |
+| [`decode.py`](tools/decode.py) | Shows what prevents deep idle and what wakes the SoC |
+| [`charts.py`](tools/charts.py) | Draws the graphs and the block diagram |
+| [`lnl-lab`](tools/lnl-lab) | Root helper |
+
+</details>
+
+## Documents
+
+- [Architecture](docs/LunarLake.md): block diagram, cores, variants, power states
 - [Findings](docs/findings.md): all measurements
-- [Registers](docs/registers.md): all registers that the scan found, with their function and test result
+- [Registers](docs/registers.md): all registers that the scan found, with function and test result
 - [Undervolting](docs/undervolt.md): locked on the test computer
 
 ## License
 
-[MIT](LICENSE), with these exceptions:
-`tools/pmt/` contains telemetry definitions from [Intel-PMT](https://github.com/intel/Intel-PMT) (Apache License 2.0).
+[MIT](LICENSE). `tools/pmt/` contains definitions from [Intel-PMT](https://github.com/intel/Intel-PMT) (Apache License 2.0).
 `gui/assets/` contains the Figtree font (SIL Open Font License).
+
+Intel and the Intel logo are trademarks of Intel Corporation. This project has no connection with Intel.
