@@ -1,6 +1,6 @@
 Lunar Lake Monitor shows what keeps an Intel Core Ultra 200V processor awake, and changes its power settings temporarily.
 
-**Use 0.2.1, not 0.2.0.** The package of 0.2.0 has no icon file, and its installer stops with an error.
+**Do not use 0.2.0.** The package of 0.2.0 has no icon file, and its installer stops with an error.
 
 ## New
 
@@ -18,10 +18,10 @@ Lunar Lake Monitor shows what keeps an Intel Core Ultra 200V processor awake, an
 
 ## Install or update
 
-Download `lnl-monitor-v0.2.1-x86_64.tar.gz`, then:
+Download `lnl-monitor-v0.2.2-x86_64.tar.gz`, then:
 
 ```sh
-tar xf lnl-monitor-v0.2.1-x86_64.tar.gz && cd lnl-monitor-v0.2.1-x86_64/
+tar xf lnl-monitor-v0.2.2-x86_64.tar.gz && cd lnl-monitor-v0.2.2-x86_64/
 sudo ./install.sh --lab
 ```
 
