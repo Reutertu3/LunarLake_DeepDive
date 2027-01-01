@@ -14,7 +14,7 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
   The *Sleep* page contains and runs `tools/sleep.py`. Texts in the program: say what a setting does. Do not show our measurements. `LNL_LAB_CMD` replaces the helper in tests. The fields in `assets/pmt.tsv` come from `tools/pmt/`.
 - `tools/sleep.py`: suspends the computer and measures the battery use. `etc/lnl-wake-log`: systemd hook, logs each wake.
 - `tools/charts.py`: draws `docs/battery.svg`, `docs/soc.svg`, `docs/hibernate.svg` and `docs/lunarlake.svg` (block diagram). Do not use mermaid or emojis. Add new runs there and in `docs/findings.md`.
-- `.github/workflows/build.yml`: checks and builds each push. A `v*` tag makes a release.
+- `.github/workflows/build.yml`: checks and builds each push. A `v*` tag makes a release with the text from `docs/release-notes.md`. Before a tag, update this file and the version in `gui/Cargo.toml`.
 - `docs/`: findings, register list, architecture (`LunarLake.md`), report to Lenovo. `results/`: raw data, not in git.
 
 ## Rules

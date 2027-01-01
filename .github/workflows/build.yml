@@ -40,4 +40,4 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" lnl-monitor-*.tar.gz lnl-monitor-*.sha256 --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" lnl-monitor-*.tar.gz lnl-monitor-*.sha256 --title "Lunar Lake Monitor ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
