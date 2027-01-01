@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Draws docs/battery.svg and docs/soc.svg from the runs in docs/findings.md, docs/hibernate.svg and the block diagram docs/lunarlake.svg.  charts.py [--dark]   (--dark: only the dark colors)"""
-import sys
+"""Draws docs/battery.svg and docs/soc.svg from the runs in docs/findings.md, docs/hibernate.svg, the block diagram docs/lunarlake.svg and the icon etc/lnl-monitor.svg.  charts.py [--dark]   (--dark: only the dark colors)"""
+import re, sys
 from pathlib import Path
 CHARTS = {   # file: title, axis maximum, axis step, {group: [(setting, runs in watts)]}; the second setting is the recommended one
     'battery': ('Battery power of the whole computer', 2.5, 0.5, {
@@ -107,8 +107,15 @@ def diagram(dark=False):
         box('part', 34 + 180 * i, 504, 172, 82, *t)
     return frame(960, 620, 'Lunar Lake processor package', 'Blue: CPU cores. Green: caches and memory. The lines show logical connections.', ''.join(out), dark)
 
+def icon():
+    """SVG of gui/assets/icon.txt, one rectangle for each run of equal pixels"""
+    pal, art = (Path(__file__).parent.parent / 'gui/assets/icon.txt').read_text().split('\n\n'); pal = dict(l.split() for l in pal.split('\n'))
+    rects = [f'<rect x="{m.start()}" y="{y}" width="{len(m[0])}" height="1" fill="#{pal[m[1]]}"/>' for y, l in enumerate(art.split()) for m in re.finditer(r'(\w)\1*', l)]
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" shape-rendering="crispEdges">{"".join(rects)}</svg>\n'
+
 if __name__ == '__main__':
     for f, args in CHARTS.items():
         (Path(__file__).parent.parent / 'docs' / f'{f}.svg').write_text(svg(*args, dark='--dark' in sys.argv))
     for f, draw in (('lunarlake', diagram), ('hibernate', hibernate)):
         (Path(__file__).parent.parent / 'docs' / f'{f}.svg').write_text(draw('--dark' in sys.argv))
+    (Path(__file__).parent.parent / 'etc' / 'lnl-monitor.svg').write_text(icon())

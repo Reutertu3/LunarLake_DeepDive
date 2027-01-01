@@ -1,14 +1,17 @@
 //! Lunar Lake Monitor. Shows which parts of the SoC prevent deep idle, and changes the supported settings.
 mod data;
 mod registers;
+mod tray;
 
 use data::{Decoder, Event, Frame, Stream};
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontFamily, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use serde_json::Value;
 use std::{
+    cell::Cell,
     collections::{BTreeMap, VecDeque},
-    sync::mpsc::Receiver,
+    rc::Rc,
+    sync::mpsc::{Receiver, channel},
 };
 
 // Night sky, moonlight for "awake", blue for data.
@@ -70,7 +73,47 @@ enum Tab {
     Settings,
 }
 
+/// All settings with their options.
+fn knobs<'a>(s: &'a BTreeMap<&'static str, String>) -> Vec<Knob<'a>> {
+    let gov = s.get("governors").map(|g| g.split_whitespace().map(|g| (g, g)).collect()).unwrap_or_default();
+    vec![
+        ("lpe", "Use only the low-power cores", "Runs everything on the four LP-E cores. Saves power in light work and makes heavy work slower.", vec![("on", "On"), ("off", "Off")]),
+        ("epb", "Idle saving (EPB)", "How strongly the processor prefers to save power. 0 is performance, 15 is maximum saving.", vec![("0", "0"), ("4", "4"), ("6", "6"), ("8", "8"), ("15", "15")]),
+        ("epp", "Speed or battery life (EPP)", "How fast the clock increases under load. Efficient saves power, Fast reacts sooner.", vec![("255", "Efficient"), ("192", "Balanced"), ("128", "Fast")]),
+        ("governor", "Idle method", "The kernel method (governor) that selects how deeply the cores sleep between tasks.", gov),
+        ("pl2", "Power limit, short peaks", "Maximum processor power for a few seconds (PL2).", vec![("10", "10 W"), ("15", "15 W"), ("25", "25 W"), ("37", "37 W")]),
+        ("pl1", "Power limit, long tasks", "Maximum processor power for continuous work (PL1). A lower limit also gives less heat.", vec![("8", "8 W"), ("10", "10 W"), ("14", "14 W"), ("17", "17 W"), ("25", "25 W")]),
+        ("maxperf", "Maximum clock", "Limits the speed of all cores, in percent of the highest clock.", vec![("50", "50 %"), ("70", "70 %"), ("100", "100 %")]),
+        ("usb", "Sleep of built-in USB devices", "Lets the camera and the fingerprint reader turn off while you do not use them.", vec![("auto", "On"), ("on", "Off")]),
+        ("aspm", "PCIe power saving", "Lets the connections to devices such as the SSD rest (ASPM). Strongest can make some SSDs unstable.", vec![("default", "Firmware"), ("powersave", "Strong"), ("powersupersave", "Strongest")]),
+    ]
+}
+
+/// Sets each available setting to its recommended value.
+fn set_best(now: &BTreeMap<&'static str, String>) -> Result<(), String> {
+    BEST.iter().filter(|(k, v)| now.get(k).is_some_and(|c| c != v)).try_for_each(|(k, v)| data::run_helper(&["set", k, v]).map(drop))
+}
+
+/// Picture from assets/icon.txt, each pixel enlarged `n` times: width, RGBA bytes.
+fn icon(n: usize) -> (u32, Vec<u8>) {
+    let (palette, art) = include_str!("../assets/icon.txt").split_once("\n\n").unwrap();
+    let color = |c: char| palette.lines().find(|l| l.starts_with(c)).and_then(|l| u32::from_str_radix(&l[2..], 16).ok()).map_or([0; 4], |v| (v << 8 | 255).to_be_bytes());
+    let rows: Vec<Vec<u8>> = art.lines().map(|l| l.chars().flat_map(|c| color(c).repeat(n)).collect()).collect();
+    ((rows.len() * n) as u32, rows.iter().flat_map(|r| r.repeat(n)).collect())
+}
+
+/// Connection between the window and the tray entry.
+#[derive(Clone)]
+struct Link {
+    /// The tray asks for the window, with an error text if a change failed.
+    asks: Rc<Receiver<Option<String>>>,
+    /// True if the window closes to the tray.
+    hide: Rc<Cell<bool>>,
+    tray: bool,
+}
+
 struct App {
+    link: Link,
     decoder: Decoder,
     stream: Option<Stream>,
     last: Option<Box<Value>>,
@@ -92,9 +135,10 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, link: Link) -> Self {
         theme(&cc.egui_ctx);
         Self {
+            link,
             decoder: Decoder::new(),
             stream: None,
             last: None,
@@ -122,6 +166,9 @@ impl App {
     }
 
     fn pump(&mut self, ctx: &egui::Context) {
+        if let Some(e) = self.link.asks.try_iter().flatten().last() {
+            self.show_error(e);
+        }
         if let Some(r) = self.sleeping.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.sleeping = None;
             self.slept = Some(r);
@@ -151,6 +198,7 @@ impl App {
                     }
                     self.last = Some(v);
                     self.awake_usb = data::awake_usb();
+                    self.settings = data::settings(); // the tray can change them
                 }
                 Event::Ended(why) => {
                     self.stream = None;
@@ -178,6 +226,13 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(if self.paused { "Resume" } else { "Pause" }).clicked() {
                     self.paused = !self.paused;
+                }
+                if self.link.tray {
+                    let b = ui.add_enabled(self.sleeping.is_none(), egui::Button::new("To tray"));
+                    if b.on_hover_text("Closes this window and stops the readings. The tray icon keeps the quick settings.").clicked() {
+                        self.link.hide.set(true);
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
                 }
                 let before = self.secs;
                 egui::ComboBox::from_id_salt("secs").selected_text(format!("Every {} s", self.secs)).width(96.0).show_ui(ui, |ui| {
@@ -392,15 +447,15 @@ impl App {
     }
 
     fn set_best(&mut self) {
-        for (knob, value) in BEST {
-            if self.settings.get(knob).is_some_and(|c| c != value) {
-                self.set(knob, value);
-                if matches!(self.notice, Some((false, _))) {
-                    return; // keep the error visible
-                }
-            }
-        }
-        self.notice = None; // the page header shows the result
+        // without an error, the page header shows the result
+        self.notice = set_best(&self.settings).err().map(|e| (false, explain(&e)));
+        self.settings = data::settings();
+    }
+
+    /// Shows why a change from the tray failed.
+    fn show_error(&mut self, e: String) {
+        self.tab = Tab::Settings;
+        self.notice = Some((false, e));
     }
 
     fn set(&mut self, knob: &str, value: &str) {
@@ -430,20 +485,7 @@ impl App {
             ui.add_space(8.0);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 let s = &self.settings;
-                let governors = s.get("governors").cloned().unwrap_or_default();
-                let gov: Vec<(&str, &str)> = governors.split_whitespace().map(|g| (g, g)).collect();
-                let rows: [Knob; 9] = [
-                    ("lpe", "Use only the low-power cores", "Runs everything on the four LP-E cores. Saves power in light work and makes heavy work slower.", vec![("on", "On"), ("off", "Off")]),
-                    ("epb", "Idle saving (EPB)", "How strongly the processor prefers to save power. 0 is performance, 15 is maximum saving.", vec![("0", "0"), ("4", "4"), ("6", "6"), ("8", "8"), ("15", "15")]),
-                    ("epp", "Speed or battery life (EPP)", "How fast the clock increases under load. Efficient saves power, Fast reacts sooner.", vec![("255", "Efficient"), ("192", "Balanced"), ("128", "Fast")]),
-                    ("governor", "Idle method", "The kernel method (governor) that selects how deeply the cores sleep between tasks.", gov),
-                    ("pl2", "Power limit, short peaks", "Maximum processor power for a few seconds (PL2).", vec![("10", "10 W"), ("15", "15 W"), ("25", "25 W"), ("37", "37 W")]),
-                    ("pl1", "Power limit, long tasks", "Maximum processor power for continuous work (PL1). A lower limit also gives less heat.", vec![("8", "8 W"), ("10", "10 W"), ("14", "14 W"), ("17", "17 W"), ("25", "25 W")]),
-                    ("maxperf", "Maximum clock", "Limits the speed of all cores, in percent of the highest clock.", vec![("50", "50 %"), ("70", "70 %"), ("100", "100 %")]),
-                    ("usb", "Sleep of built-in USB devices", "Lets the camera and the fingerprint reader turn off while you do not use them.", vec![("auto", "On"), ("on", "Off")]),
-                    ("aspm", "PCIe power saving", "Lets the connections to devices such as the SSD rest (ASPM). Strongest can make some SSDs unstable.", vec![("default", "Firmware"), ("powersave", "Strong"), ("powersupersave", "Strongest")]),
-                ];
-                for (knob, name, help, options) in rows {
+                for (knob, name, help, options) in knobs(s) {
                     let cur = s.get(knob).cloned();
                     ui.horizontal(|ui| {
                         ui.allocate_ui_with_layout(vec2((ui.available_width() * 0.5).max(260.0), 44.0), egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -699,6 +741,48 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
-    let viewport = egui::ViewportBuilder::default().with_title("Lunar Lake Monitor").with_app_id("lnl-monitor").with_inner_size([1120.0, 780.0]).with_min_inner_size([620.0, 480.0]);
-    eframe::run_native("lnl-monitor", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    let (tx, rx) = channel();
+    let tray = tray::start(tx);
+    let start_hidden = tray.is_some() && std::env::args().nth(1).as_deref() == Some("tray");
+    let link = Link { asks: Rc::new(rx), hide: Rc::new(Cell::new(start_hidden)), tray: tray.is_some() };
+    // Wayland cannot hide a window. Thus the window closes, and the tray opens a new one.
+    loop {
+        let mut error = None;
+        if link.hide.replace(false) {
+            link.asks.try_iter().for_each(drop);
+            match link.asks.recv() {
+                Ok(e) => error = e,
+                Err(_) => return Ok(()),
+            }
+        }
+        let (size, rgba) = icon(6);
+        let viewport = egui::ViewportBuilder::default()
+            .with_title("Lunar Lake Monitor")
+            .with_app_id("lnl-monitor") // Wayland takes the icon from lnl-monitor.desktop
+            .with_icon(egui::IconData { rgba, width: size, height: size })
+            .with_inner_size([1120.0, 780.0])
+            .with_min_inner_size([620.0, 480.0]);
+        let l = link.clone();
+        let app = Box::new(move |cc: &eframe::CreationContext<'_>| {
+            let mut a = App::new(cc, l);
+            if let Some(e) = error {
+                a.show_error(e);
+            }
+            Ok(Box::new(a) as Box<dyn eframe::App>)
+        });
+        eframe::run_native("lnl-monitor", eframe::NativeOptions { viewport, ..Default::default() }, app)?;
+        if !link.hide.get() {
+            return Ok(());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn icon_is_square_and_opaque_inside() {
+        let (size, rgba) = super::icon(2);
+        assert_eq!((size, rgba.len()), (44, 44 * 44 * 4));
+        assert_eq!((rgba[3], rgba[(22 * 44 + 22) * 4 + 3]), (0, 255)); // corner, center
+    }
 }

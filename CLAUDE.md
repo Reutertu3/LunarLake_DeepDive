@@ -5,11 +5,12 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
 ## Layout
 
 - `install.sh`, `uninstall.sh`: POSIX sh, for all distributions. `DESTDIR` stages files without root.
-- `etc/99-lnl-epb.rules`: the only permanent change (EPB 8).
+- `etc/99-lnl-epb.rules`: the only permanent change of a setting (EPB 8).
 - `tools/lnl-lab`: root helper with a fixed command list. The sudo rule trusts it. Keep it small.
 - `tools/knobs.sh`, `tools/load.py`, `tools/decode.py`: run without root and call the helper.
 - `tools/light.py`: compares settings at a constant light load.
-- `gui/`: "Lunar Lake Monitor", command `lnl-monitor` (Rust, egui). `src/data.rs` reads and decodes, `src/registers.rs` decodes MSRs, `src/main.rs` draws.
+- `gui/`: "Lunar Lake Monitor", command `lnl-monitor` (Rust, egui). `src/data.rs` reads and decodes, `src/registers.rs` decodes MSRs, `src/main.rs` draws, `src/tray.rs` is the tray icon with the quick settings.
+  `assets/icon.txt` is the pixel map of the icon. `tools/charts.py` makes `etc/lnl-monitor.svg` from it. `install.sh --lab` installs the program, `etc/lnl-monitor.desktop` and the icon.
   The *Sleep* page contains and runs `tools/sleep.py`. Texts in the program: say what a setting does. Do not show our measurements. `LNL_LAB_CMD` replaces the helper in tests. The fields in `assets/pmt.tsv` come from `tools/pmt/`.
 - `tools/sleep.py`: suspends the computer and measures the battery use. `etc/lnl-wake-log`: systemd hook, logs each wake.
 - `tools/charts.py`: draws `docs/battery.svg`, `docs/soc.svg`, `docs/hibernate.svg` and `docs/lunarlake.svg` (block diagram). Do not use mermaid or emojis. Add new runs there and in `docs/findings.md`.

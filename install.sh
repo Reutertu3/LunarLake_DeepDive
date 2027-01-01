@@ -1,6 +1,7 @@
 #!/bin/sh
 # Usage: sudo ./install.sh          Set EPB 8 now and at each boot (udev rule).
-#        sudo ./install.sh --lab    Also install the test helper, a 14-day sudo rule for your user and the wake log.
+#        sudo ./install.sh --lab    Also install the test helper, a 14-day sudo rule for your user, the wake log
+#                                and Lunar Lake Monitor with its menu entry, if the program is available.
 # DESTDIR=/path stages the files only (no root, no hardware access).
 set -eu
 cd "$(dirname "$0")"
@@ -35,6 +36,16 @@ if [ "${1:-}" = --lab ]; then
     install -m 755 etc/lnl-wake-log "$D/usr/lib/systemd/system-sleep/lnl-wake-log"
   fi
   echo "Installed lnl-lab. The permission for $U expires at $END."
+  for B in lnl-monitor gui/target/release/lnl-monitor; do      # release archive, own build
+    [ -x "$B" ] || continue
+    L=$D/usr/local/share
+    mkdir -p "$D/usr/local/bin" "$L/applications" "$L/icons/hicolor/scalable/apps"
+    install -m 755 "$B" "$D/usr/local/bin/lnl-monitor"
+    install -m 644 etc/lnl-monitor.desktop "$L/applications/lnl-monitor.desktop"
+    install -m 644 etc/lnl-monitor.svg "$L/icons/hicolor/scalable/apps/lnl-monitor.svg"
+    echo "Installed Lunar Lake Monitor. Start it from the application menu."
+    break
+  done
 fi
 
 mkdir -p "$D/etc/udev/rules.d"

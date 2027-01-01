@@ -5,7 +5,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     fs,
     io::{BufRead, BufReader, Read},
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     sync::mpsc::{Receiver, channel},
 };
 
@@ -53,15 +53,7 @@ pub enum Event {
 
 /// Running helper process. Dropping it stops the sampling.
 pub struct Stream {
-    child: Child,
     pub rx: Receiver<Event>,
-}
-
-impl Drop for Stream {
-    fn drop(&mut self) {
-        // The helper runs as root and cannot be killed from here. It ends when it writes to the closed pipe.
-        let _ = self.child.try_wait();
-    }
 }
 
 fn helper(args: &[&str]) -> Command {
@@ -99,16 +91,18 @@ pub fn start(secs: u32, wake: impl Fn() + Send + 'static) -> Result<Stream, Stri
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             let Ok(v) = serde_json::from_str(&line) else { continue };
             if tx.send(Event::Sample(Box::new(v))).is_err() {
-                return;
+                break;
             }
             wake();
         }
+        // The pipe is closed now. The helper runs as root and cannot be killed from here. It ends when it writes to the pipe.
+        let _ = child.wait();
         let mut s = String::new();
         let _ = err.read_to_string(&mut s);
         let _ = tx.send(Event::Ended(s.lines().next().unwrap_or("").to_owned()));
         wake();
     });
-    Ok(Stream { child, rx })
+    Ok(Stream { rx })
 }
 
 pub struct Decoder {

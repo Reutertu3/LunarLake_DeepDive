@@ -36,6 +36,9 @@ sudo ./uninstall.sh    # remove all files and changes
 
 You need Linux with udev. The script installs one udev rule, which has no effect on other CPU models.
 
+**EPB (Energy Performance Bias)** is a processor setting from 0 (performance) to 15 (maximum saving). At 8 (default: 6), the
+low-power cores sleep more between small tasks, and the full chip can rest.
+
 | Change | Effect | How |
 |---|---|---|
 | **EPB 8** (default: 6) | Idle: SoC −77 %, whole computer −8 % | `install.sh` |
@@ -101,13 +104,20 @@ You need an x86-64 distribution with glibc 2.36 or later, Python 3, sudo, and a 
 
 ```sh
 tar xf lnl-monitor-*.tar.gz && cd lnl-monitor-*/
-sudo ./install.sh --lab     # EPB 8, root helper, permission for 14 days
-./lnl-monitor
+sudo ./install.sh --lab     # EPB 8, program, root helper, permission for 14 days
 ```
+
+Start *Lunar Lake Monitor* from the application menu.
+Release 0.1.0 does not have the menu entry, the tray icon and the *Sleep* page. Build the program to get them.
 
 It shows the SoC map, power, idle states, awake USB devices and 25 registers. The *Sleep* page checks the sleep settings
 and measures the battery use during sleep. The program can also change settings temporarily.
-*Cancel all changes* or a restart removes them. To build it: `cargo run --release --manifest-path gui/Cargo.toml`
+*Cancel all changes* or a restart removes them.
+
+**Tray:** *To tray* closes the window and stops the readings. Right-click the tray icon for the quick power settings.
+`lnl-monitor tray` starts without a window. GNOME needs an extension for tray icons, for example AppIndicator.
+
+**Build:** `cargo build --release --manifest-path gui/Cargo.toml`, then `sudo ./install.sh --lab`
 
 ## Measure
 
