@@ -43,15 +43,15 @@ struct Block {
     help: &'static str,
 }
 const BLOCKS: &[Block] = &[
-    Block { name: "P-cores", keys: &["CLUSTER0"], at: [0.0, 0.0, 34.0, 25.0], help: "Four performance cores" },
-    Block { name: "LP-E cores", keys: &["CLUSTER1"], at: [0.0, 26.0, 34.0, 45.0], help: "Four low-power cores. EPB 8 lets them sleep" },
-    Block { name: "Graphics", keys: &["_GT"], at: [35.0, 0.0, 72.0, 29.0], help: "Arc graphics" },
-    Block { name: "NPU", keys: &["VPU"], at: [73.0, 0.0, 100.0, 21.0], help: "AI accelerator" },
-    Block { name: "Media", keys: &["MEDIA"], at: [35.0, 30.0, 53.0, 45.0], help: "Video encoder and decoder" },
-    Block { name: "Display", keys: &["_DE_"], at: [54.0, 30.0, 72.0, 45.0], help: "Display engine. Short activity is normal while the screen is on" },
-    Block { name: "Camera", keys: &["IPU"], at: [73.0, 22.0, 100.0, 32.5], help: "Image processor" },
-    Block { name: "Timers", keys: &["TNTE", "NDE", "IRT", "LTR", "DEMOTION"], at: [73.0, 33.5, 100.0, 45.0], help: "Timer events and latency limits" },
-    Block { name: "Platform I/O", keys: &["CHIPSET"], at: [0.0, 48.0, 100.0, 60.0], help: "USB, Thunderbolt, PCIe, Wi-Fi" },
+    Block { name: "P-cores", keys: &["CLUSTER0"], at: [0.0, 0.0, 34.0, 25.0], help: "The four fast cores. They should be off most of the time when you do nothing." },
+    Block { name: "LP-E cores", keys: &["CLUSTER1"], at: [0.0, 26.0, 34.0, 45.0], help: "The four low-power cores for background work. If they are often active at idle, set EPB to 8 on the Settings page." },
+    Block { name: "Graphics", keys: &["_GT"], at: [35.0, 0.0, 72.0, 29.0], help: "Draws the desktop, video and games." },
+    Block { name: "AI engine (NPU)", keys: &["VPU"], at: [73.0, 0.0, 100.0, 21.0], help: "Used only by programs with AI functions." },
+    Block { name: "Media", keys: &["MEDIA"], at: [35.0, 30.0, 53.0, 45.0], help: "Plays and records video." },
+    Block { name: "Display", keys: &["_DE_"], at: [54.0, 30.0, 72.0, 45.0], help: "Sends the picture to the screen. Some activity is normal while the screen is on." },
+    Block { name: "Camera", keys: &["IPU"], at: [73.0, 22.0, 100.0, 32.5], help: "Processes the camera picture. This is not the USB camera itself." },
+    Block { name: "Timers", keys: &["TNTE", "NDE", "IRT", "LTR", "DEMOTION"], at: [73.0, 33.5, 100.0, 45.0], help: "Scheduled wake-ups, and devices that need a fast reply." },
+    Block { name: "Ports and Wi-Fi", keys: &["CHIPSET"], at: [0.0, 48.0, 100.0, 60.0], help: "USB, Thunderbolt, PCIe (SSD) and Wi-Fi." },
 ];
 
 /// Address to hexadecimal values of CPU 0 and CPU 4.
@@ -189,7 +189,7 @@ impl App {
                     self.stream = None;
                     self.last = None;
                 }
-                ui.checkbox(&mut self.follow_focus, "Only when focused").on_hover_text("Each reading wakes the SoC. This stops the readings when you use another window.");
+                ui.checkbox(&mut self.follow_focus, "Pause in background").on_hover_text("Each reading wakes the processor for a moment. With this option, the readings stop while you use another window.");
             });
         });
     }
@@ -198,7 +198,7 @@ impl App {
         if let Some(e) = &self.error {
             let mut retry = false;
             card(ui, |ui| {
-                ui.label(RichText::new("No data from the helper").font(strong(17.0)));
+                ui.label(RichText::new("No readings").font(strong(17.0)));
                 ui.label(e);
                 retry = ui.button("Try again").clicked();
             });
@@ -208,13 +208,13 @@ impl App {
             ui.add_space(12.0);
         }
         let now = self.history.back().cloned();
-        let map_h = (ui.available_width() * 0.32).clamp(260.0, 400.0);
+        let map_h = (ui.available_width() * 0.28).clamp(240.0, 400.0);
         pair(ui, 0.64, |ui, first| {
             card(ui, |ui| {
                 if first {
                     floorplan(ui, now.as_ref(), map_h);
                 } else {
-                    ui.set_min_height(map_h + 60.0); // same height as the floorplan card
+                    ui.set_min_height(map_h + 84.0); // same height as the floorplan card
                     self.readings(ui, now.as_ref());
                 }
             });
@@ -223,9 +223,9 @@ impl App {
         pair(ui, 0.5, |ui, first| {
             card(ui, |ui| {
                 if first {
-                    self.chart(ui, "SoC power", "W", None, |f| f.soc_w);
+                    self.chart(ui, "Processor power (lower is better)", "W", None, |f| f.soc_w);
                 } else {
-                    self.chart(ui, "Time in deepest idle (PC10)", "%", Some(100.0), |f| Some(f.pc[2]));
+                    self.chart(ui, "Time in deep idle (higher is better)", "%", Some(100.0), |f| Some(f.pc[2]));
                 }
             });
         });
@@ -236,26 +236,29 @@ impl App {
         let w = |v: Option<f64>| v.map_or("no data".into(), |v| format!("{v:.2} W"));
         let f = now.cloned().unwrap_or_default();
         let s0 = f.s0ix.iter().filter(|x| x.1 > 0.05).max_by(|a, b| a.1.total_cmp(&b.1));
+        let s0_name = |n: &str| match n { "S0i2.0" => "light", "S0i2.1" => "medium", "S0i2.2" => "deepest", _ => "other" };
+        let discharging = data::read("/sys/class/power_supply/BAT0/status").as_deref() == Some("Discharging");
+        let laptop = if discharging { w(f.battery_w) } else { "on charger".into() };
         let max_ghz = f.core_ghz.iter().copied().fold(0.0, f64::max);
         let rows = [
-            ("SoC", w(f.soc_w), "All of the processor package"),
-            ("CPU cores", w(f.core_w), "Part of the SoC power"),
-            ("Memory", w(f.dram_w), "Memory on the processor package"),
-            ("Whole computer", w(f.battery_w), "Battery sensor. It is slow and reads zero or the charge power on a charger"),
-            ("Fastest core", if max_ghz > 0.0 { format!("{max_ghz:.1} GHz") } else { "no data".into() }, "Highest core clock at the last reading"),
-            ("Package idle", if now.is_some() { format!("{:.0} %", f.pc.iter().sum::<f64>()) } else { "no data".into() }, "Time in PC2, PC6 and PC10"),
-            ("Platform sleep", s0.map_or(if now.is_some() { "none" } else { "no data" }.into(), |x| format!("{} for {:.0} %", x.0, x.1)), "S0i2.2 is the deepest state, S0i2.0 the lightest"),
+            ("Processor", w(f.soc_w), "The complete chip (SoC): cores, graphics and controllers"),
+            ("CPU cores only", w(f.core_w), "This is a part of the processor power"),
+            ("Memory", w(f.dram_w), "The memory is in the same package as the processor"),
+            ("Whole laptop", laptop, "From the battery sensor, including the screen. It works only without the charger and reacts slowly"),
+            ("Fastest core", if max_ghz > 0.0 { format!("{max_ghz:.1} GHz") } else { "no data".into() }, "Clock of the fastest core at the last reading"),
+            ("Processor idle", if now.is_some() { format!("{:.0} %", f.pc.iter().sum::<f64>()) } else { "no data".into() }, "Time in any idle state: light (PC2), medium (PC6) or deep (PC10)"),
+            ("Chipset idle", s0.map_or(if now.is_some() { "never" } else { "no data" }.into(), |x| format!("{}, {:.0} %", s0_name(&x.0), x.1)), "Ports and controllers also rest in deep idle. Light is S0i2.0, medium is S0i2.1, deepest is S0i2.2"),
         ];
-        ui.label(RichText::new("Now").font(strong(16.0)));
+        ui.label(RichText::new("Power use now").font(strong(16.0)));
         ui.add_space(4.0);
         for (i, (n, v, help)) in rows.into_iter().enumerate() {
             row(ui, n, &v, i == 0).on_hover_text(help);
         }
         ui.add_space(8.0);
         if self.awake_usb.is_empty() {
-            ui.label(RichText::new("All USB devices are asleep.").color(MUTED));
+            ui.label(RichText::new("All USB devices are asleep. This is good.").color(MUTED));
         } else {
-            ui.label(RichText::new(format!("Awake USB devices prevent S0i2.1 and S0i2.2: {}", self.awake_usb.join(", "))).color(MOON));
+            ui.label(RichText::new(format!("Awake USB device: {}. It prevents the deepest chipset idle state.", self.awake_usb.join(", "))).color(MOON));
         }
     }
 
@@ -296,8 +299,10 @@ impl App {
             self.regs = Some(data::run_helper(&["regs"]).map_err(|e| explain(&e)).and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string())));
         }
         card(ui, |ui| {
+            ui.label(RichText::new("Internal settings and sensors of the processor, for experts. This page only reads them.").color(MUTED));
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Find a register").desired_width(220.0));
+                ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Search").desired_width(220.0));
                 if ui.button("Read again").clicked() {
                     self.regs = None;
                 }
@@ -368,7 +373,7 @@ impl App {
             });
             ui.add_space(8.0);
             match (&self.sleeping, &self.slept) {
-                (Some(_), _) => drop(ui.label(RichText::new("The test runs.").color(MOON))),
+                (Some(_), _) => drop(ui.label(RichText::new("Test in progress. The result appears here after the computer wakes.").color(MOON))),
                 (_, Some(Err(e))) => drop(ui.label(RichText::new(explain(e)).color(MOON))),
                 (_, Some(Ok(report))) => {
                     // the last line is the conclusion
@@ -400,8 +405,8 @@ impl App {
 
     fn set(&mut self, knob: &str, value: &str) {
         self.notice = Some(match data::run_helper(&["set", knob, value]) {
-            Ok(_) => (true, format!("Changed {knob} to {value}. A restart cancels this change.")),
-            Err(e) => (false, format!("{knob} did not change. {}", explain(&e))),
+            Ok(_) => (true, "Changed. The setting stays until the next restart.".into()),
+            Err(e) => (false, format!("The setting did not change. {}", explain(&e))),
         });
         self.settings = data::settings();
     }
@@ -417,7 +422,7 @@ impl App {
                 if ui.button("Cancel all changes").clicked() {
                     change = Some(("restore", String::new()));
                 }
-                ui.label(if best { "The recommended values are set." } else { "Changes apply immediately. A restart cancels them." });
+                ui.label(if best { "The recommended values are set." } else { "Changes apply immediately and end at the next restart." });
             });
             if let Some((ok, n)) = &self.notice {
                 ui.label(RichText::new(n).color(if *ok { TEXT } else { MOON }));
@@ -428,15 +433,15 @@ impl App {
                 let governors = s.get("governors").cloned().unwrap_or_default();
                 let gov: Vec<(&str, &str)> = governors.split_whitespace().map(|g| (g, g)).collect();
                 let rows: [Knob; 9] = [
-                    ("lpe", "LP-E cores only", "19 % less SoC power with an active screen. Half the speed when all cores are busy.", vec![("on", "On"), ("off", "Off")]),
-                    ("epb", "Energy performance bias", "8 gave the lowest power at idle and at light load. 6 is the usual default.", vec![("0", "0"), ("4", "4"), ("6", "6"), ("8", "8"), ("15", "15")]),
-                    ("epp", "Energy preference", "Efficient gives the most work per joule. Fast uses more power at load.", vec![("255", "Efficient"), ("192", "Balanced"), ("128", "Fast")]),
-                    ("governor", "Idle governor", "menu used the least power, both at idle and at light load.", gov),
-                    ("pl2", "Short-term power limit", "Limits peaks. A lower value increases work per joule.", vec![("10", "10 W"), ("15", "15 W"), ("25", "25 W"), ("37", "37 W")]),
-                    ("pl1", "Long-term power limit", "Limits heat during long tasks.", vec![("8", "8 W"), ("10", "10 W"), ("14", "14 W"), ("17", "17 W"), ("25", "25 W")]),
-                    ("maxperf", "Highest core clock", "Percent of the maximum clock.", vec![("50", "50 %"), ("70", "70 %"), ("100", "100 %")]),
-                    ("usb", "Built-in USB sleep", "On lets the camera and fingerprint reader sleep. TLP can keep them awake.", vec![("auto", "On"), ("on", "Off")]),
-                    ("aspm", "PCIe power saving", "The strongest option can make some SSDs unstable. Not tested here.", vec![("default", "Firmware"), ("powersave", "Strong"), ("powersupersave", "Strongest")]),
+                    ("lpe", "Use only the low-power cores", "For reading and writing on battery: 19 % less processor power in our test. Heavy work takes about twice as long.", vec![("on", "On"), ("off", "Off")]),
+                    ("epb", "Idle saving (EPB)", "The most important setting. 8 used the least power in our tests. Most systems start with 6.", vec![("0", "0"), ("4", "4"), ("6", "6"), ("8", "8"), ("15", "15")]),
+                    ("epp", "Speed or battery life (EPP)", "Efficient gets the most work from a battery charge. Fast finishes sooner and uses more power.", vec![("255", "Efficient"), ("192", "Balanced"), ("128", "Fast")]),
+                    ("governor", "Idle method", "Selects how deeply the cores sleep between tasks. menu used the least power in our tests.", gov),
+                    ("pl2", "Power limit, short peaks", "A lower limit saves energy, but demanding tasks take longer.", vec![("10", "10 W"), ("15", "15 W"), ("25", "25 W"), ("37", "37 W")]),
+                    ("pl1", "Power limit, long tasks", "A lower limit keeps the laptop cooler, but long tasks take longer.", vec![("8", "8 W"), ("10", "10 W"), ("14", "14 W"), ("17", "17 W"), ("25", "25 W")]),
+                    ("maxperf", "Maximum clock", "Limits the speed of all cores. It saved no energy in our tests.", vec![("50", "50 %"), ("70", "70 %"), ("100", "100 %")]),
+                    ("usb", "Sleep of built-in USB devices", "Lets the camera and the fingerprint reader turn off while you do not use them.", vec![("auto", "On"), ("on", "Off")]),
+                    ("aspm", "PCIe power saving", "For the SSD and Wi-Fi. The strongest option gave no clear gain and can make some SSDs unstable.", vec![("default", "Firmware"), ("powersave", "Strong"), ("powersupersave", "Strongest")]),
                 ];
                 for (knob, name, help, options) in rows {
                     let cur = s.get(knob).cloned();
@@ -466,15 +471,15 @@ impl App {
                     });
                     ui.add_space(12.0);
                 }
-                ui.label(RichText::new("After a restart").font(strong(16.0)));
-                ui.label(RichText::new("These settings stay only if they are installed. This program does not install them. Copy gives the command or the parameter.").color(MUTED));
+                ui.label(RichText::new("Keep settings after a restart").font(strong(16.0)));
+                ui.label(RichText::new("The changes above end at the next restart. Copy a command and run it in a terminal to make a setting permanent.").color(MUTED));
                 for (name, todo) in &self.permanent {
                     ui.horizontal(|ui| {
                         ui.label(*name);
                         match todo {
-                            None => drop(ui.label(RichText::new("Installed").color(MUTED))),
+                            None => drop(ui.label(RichText::new("Done").color(MUTED))),
                             Some(cmd) => {
-                                ui.label(RichText::new("Not installed").color(MOON));
+                                ui.label(RichText::new("Not permanent yet").color(MOON));
                                 if ui.button("Copy").on_hover_text(cmd).clicked() {
                                     ui.ctx().copy_text(cmd.clone());
                                 }
@@ -532,16 +537,25 @@ fn row(ui: &mut Ui, name: &str, value: &str, lead: bool) -> egui::Response {
     r
 }
 
+/// Headline and explanation for the overview.
+fn summary(f: Option<&Frame>) -> (String, String) {
+    let Some(f) = f else { return ("Waiting for the first reading".into(), "This takes a few seconds.".into()) };
+    let (name, ms) = BLOCKS.iter().map(|b| (b.name, f.block(b.keys))).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or(("", 0.0));
+    let cause = if ms >= 5.0 { format!(" Main cause: {name}, active {:.0} % of the time.", (ms / 10.0).min(100.0)) } else { String::new() };
+    let why = match f.pc[2] {
+        x if x > 80.0 => "Very good. The processor uses almost no power between tasks.".into(),
+        x if x > 5.0 => format!("It could save more power.{cause}"),
+        _ => format!("The processor cannot save power now. This is normal while you work or play video.{cause}"),
+    };
+    (format!("Processor in deep idle {:.0} % of the time", f.pc[2]), why)
+}
+
 /// The chip layout. A block glows while it keeps the package awake.
 fn floorplan(ui: &mut Ui, f: Option<&Frame>, height: f32) {
-    let head = match f {
-        None => "Waiting for the first reading",
-        Some(f) if f.pc[2] > 80.0 => "The SoC is in deep idle",
-        Some(f) if f.pc[2] > 5.0 => "The SoC goes in and out of deep idle",
-        Some(_) => "The SoC stays awake",
-    };
+    let (head, why) = summary(f);
     ui.label(RichText::new(head).font(strong(20.0)));
-    ui.label(RichText::new("A bright block prevents deep idle. The number is its share of time.").color(MUTED));
+    ui.label(why);
+    ui.label(RichText::new("The map shows how often each part keeps the processor awake. Point at a part for details.").color(MUTED));
     ui.add_space(8.0);
     let (r, p) = ui.allocate_painter(vec2(ui.available_width(), height), Sense::hover());
     let at = |a: &[f32; 4]| {
@@ -571,7 +585,7 @@ fn floorplan(ui: &mut Ui, f: Option<&Frame>, height: f32) {
         } else {
             p.text(pos2(rect.right() - pad.x, rect.top() + pad.y), Align2::RIGHT_TOP, &state, FontId::proportional(15.0), ink);
         }
-        ui.interact(rect, r.id.with(b.name), Sense::hover()).on_hover_text(format!("{}\n{}: {state}", b.help, b.name));
+        ui.interact(rect, r.id.with(b.name), Sense::hover()).on_hover_text(format!("{}\nKeeps the processor awake: {state} of the time", b.help));
     }
 }
 

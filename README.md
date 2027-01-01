@@ -38,7 +38,7 @@ You need Linux with udev. The script installs one udev rule, which has no effect
 
 | Change | Effect | How |
 |---|---|---|
-| **EPB 8** (default: 6) | SoC at idle: −77 % | `install.sh` |
+| **EPB 8** (default: 6) | Idle: SoC −77 %, whole computer −8 % | `install.sh` |
 | **`nvme.noacpi=1`** | Sleep: −64 % on the test computer | Kernel parameter. [Test it first](#check-the-ssd) |
 | **Hibernation after 2 hours** | One day with the lid closed: 1 % of the battery, not 11 % (calculated) | [systemd setting](#sleep-with-hibernation) |
 

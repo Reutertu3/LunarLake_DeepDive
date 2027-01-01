@@ -26,7 +26,8 @@ HFI and HWP interrupts off, [fabric limit](#full-load), clock limits, ASPM `powe
 ![SoC power with EPB 6 and EPB 8](soc.svg)
 
 - At EPB 6, the LP-E cluster prevents deep idle for up to 1000 ms in each second. At EPB 8: about 50 ms.
-- PC10 increases to 91–94 %. Battery power at idle decreases by 0.19 W (8 %).
+- PC10 increases to 91–94 %. Battery power at idle decreases by 0.19 W (8 %), because the screen and other parts use most of it.
+- In the same runs, the SoC sensor shows a decrease of 0.48 W. The cause of this difference is not known.
 - EPP alone does not give this improvement.
 
 <details>

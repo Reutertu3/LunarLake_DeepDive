@@ -250,7 +250,7 @@ fn builtin_usb() -> Option<String> {
 /// Permanent settings: name, and the command that is still necessary (None: done).
 pub fn permanent() -> Vec<(&'static str, Option<String>)> {
     let rule = fs::exists("/etc/udev/rules.d/99-lnl-epb.rules").unwrap_or(false);
-    let mut v = vec![("Energy performance bias 8", (!rule).then(|| "sudo ./install.sh".to_owned()))];
+    let mut v = vec![("Idle saving (EPB 8)", (!rule).then(|| "sudo ./install.sh".to_owned()))];
     if fs::exists("/etc/tlp.conf").unwrap_or(false) {
         // TLP reads tlp.d in name order, then tlp.conf. The last value wins.
         let mut files: Vec<_> = fs::read_dir("/etc/tlp.d").into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "conf")).collect();
@@ -259,7 +259,7 @@ pub fn permanent() -> Vec<(&'static str, Option<String>)> {
         let conf: String = files.iter().filter_map(|p| fs::read_to_string(p).ok()).map(|s| s + "\n").collect();
         let add = |line: String| format!("echo '{line}' | sudo tee -a /etc/tlp.conf && sudo tlp start");
         let epp = conf_value(&conf, "CPU_ENERGY_PERF_POLICY_ON_BAT");
-        v.push(("Efficient energy preference on battery (TLP)", (epp != "power").then(|| add("CPU_ENERGY_PERF_POLICY_ON_BAT=power".into()))));
+        v.push(("Efficient mode on battery (TLP)", (epp != "power").then(|| add("CPU_ENERGY_PERF_POLICY_ON_BAT=power".into()))));
         let allow = conf_value(&conf, "USB_ALLOWLIST");
         let ids = input_usb();
         if !ids.is_empty() {
@@ -270,7 +270,7 @@ pub fn permanent() -> Vec<(&'static str, Option<String>)> {
     }
     if ssd_keeps_power() {
         let set = read("/sys/module/nvme/parameters/noacpi").as_deref() == Some("Y");
-        v.push(("Low-power SSD sleep (kernel parameter, test it first: refer to README)", (!set).then(|| "nvme.noacpi=1".to_owned())));
+        v.push(("Low-power SSD sleep (kernel parameter for the boot loader, test it first: refer to README)", (!set).then(|| "nvme.noacpi=1".to_owned())));
     }
     v
 }
@@ -289,7 +289,7 @@ pub fn sleep_checks() -> Vec<(&'static str, bool, String)> {
     let disk = read("/sys/power/disk").unwrap_or_default();
     let ssd = match (ssd_keeps_power(), read("/sys/module/nvme/parameters/noacpi").as_deref() == Some("Y")) {
         (false, _) => (true, "No problem found"),
-        (true, true) => (true, "Low: nvme.noacpi=1 is set"),
+        (true, true) => (true, "Low (nvme.noacpi=1 is set)"),
         (true, false) => (false, "Possibly high: test nvme.noacpi=1 (refer to README)"),
     };
     let hibernation = if disk.is_empty() || disk.contains("[disabled]") {
@@ -305,10 +305,10 @@ pub fn sleep_checks() -> Vec<(&'static str, bool, String)> {
     let delay = conf_value(&conf.unwrap_or_default(), "HibernateDelaySec");
     let count = |f: &str| read_num(&format!("/sys/power/suspend_stats/{f}")).unwrap_or(0.0);
     vec![
-        ("Sleep type", kind.contains("[s2idle]"), if kind.contains("[s2idle]") { "s2idle".into() } else { format!("Not s2idle: {kind}") }),
+        ("Sleep type", kind.contains("[s2idle]"), if kind.contains("[s2idle]") { "s2idle, normal for Lunar Lake".into() } else { format!("Not s2idle: {kind}") }),
         ("SSD power during sleep", ssd.0, ssd.1.into()),
-        ("Hibernation", hibernation.0, hibernation.1.into()),
-        ("Hibernation after sleep", !delay.is_empty(), if delay.is_empty() { "No time limit is set".into() } else { format!("After {delay}") }),
+        ("Hibernation (power off, session saved)", hibernation.0, hibernation.1.into()),
+        ("Change from sleep to hibernation", !delay.is_empty(), if delay.is_empty() { "Only when the battery is almost empty".into() } else { format!("After {delay}") }),
         ("Sleeps since the last start", count("fail") == 0.0, format!("{} ({} failed)", count("success"), count("fail"))),
     ]
 }
