@@ -73,6 +73,11 @@ has no power switch for the SSD port. The SSD then uses more power than in its o
 `tools/sleep.py` needs the helper from the next section. Refer to [the findings](docs/findings.md#sleep-s2idle)
 and the [report to Lenovo](docs/lenovo-report.md).
 
+### Hibernate after a long sleep
+
+Sleep uses about 0.26 W. Hibernation uses less than sleep after about 40 minutes. In one test, 23.5 hours of hibernation used 180 mWh.
+systemd can change from sleep to hibernation after a time limit. Refer to [the instructions](docs/findings.md#hibernation-after-sleep).
+
 ## Monitor program
 
 Download `lnl-monitor-*.tar.gz` from [Releases](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest). It works on

@@ -278,6 +278,46 @@ desktop started a new sleep after about 11 s. This continued for up to 26 hours 
 
 `install.sh --lab` installs a log for the cause of each wake: `journalctl -t lnl-wake`.
 
+## Hibernation after sleep
+
+Sleep uses about 0.26 W. Hibernation turns the computer off, and has a fixed cost for each cycle. All runs, charger disconnected:
+
+| Run | Time | Battery | Contains |
+|---|---|---|---|
+| Hibernation | 99 s | 150 mWh | Write the image, start, read the image |
+| Sleep, then hibernation: sleep part | 121 s | 30 mWh | Sleep only |
+| Sleep, then hibernation: hibernation part | 84437 s (23.5 h) | 180 mWh | Write the image, 23.5 h off, start, read the image |
+
+- At 0.26 W, sleep for 23.5 h would use about 6100 mWh (calculated).
+- One cycle costs 150 to 180 mWh. Thus hibernation uses less than sleep after about 40 minutes (calculated).
+- The image had 7.3 GiB. The restoration was slower than a normal start. The time was not measured.
+- EPB stays at 8 after hibernation.
+
+These items are necessary:
+
+1. A swap file or swap partition, and the kernel parameters `resume=` and `resume_offset=`. For a swap file on ext4, the offset is
+   the first `physical_offset` from `filefrag -v`.
+2. A time limit for systemd. Without `HibernateDelaySec`, the computer hibernates only when the battery is almost empty:
+
+   ```ini
+   # /etc/systemd/sleep.conf.d/hibernate.conf
+   [Sleep]
+   HibernateDelaySec=2h
+   HibernateOnACPower=no
+   ```
+
+3. The sleep mode "sleep, then hibernate" in the desktop settings. KDE uses normal sleep without a message if hibernation is not available.
+4. No program with secret memory (`memfd_secret`). The kernel blocks hibernation while such memory exists.
+   `/sys/power/disk` then shows `[disabled]`. To find the program, search for `secretmem` in `/proc/*/maps` as root.
+
+**Caution:** hibernation writes the memory to the disk. If the disk has no encryption, a person with the disk can read this data.
+systemd also writes the EFI variable `HibernateLocation` and removes it after the start.
+
+### Bluetooth during sleep
+
+Linux sets the Bluetooth controller to D3hot for sleep. It is not necessary to block Bluetooth first.
+One run with Bluetooth on: 243 s, 100 % in S0i2.2, 20 mWh. This run is too short for a power value. A long run is not tested.
+
 ## Measurement rules
 
 - Do not run a monitor program during a test. Frequent reads can prevent deep idle.
