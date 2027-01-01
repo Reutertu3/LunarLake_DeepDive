@@ -25,7 +25,7 @@ All results come from one computer. Other models can give different results.
 | SSD | Lexar NM790, 2 TB, firmware 18950 |
 | Battery, display | 57 Wh, 1920 × 1200 |
 | System | Arch Linux with CachyOS kernel 7.4, KDE Plasma 6.8, TLP 1.12 alpha |
-| Conditions | Charger disconnected, constant brightness, each setting measured two or more times |
+| Conditions | Charger disconnected, constant brightness. Two or more runs for each value in the bar charts, one run for long hibernation |
 
 ## Quick start
 
