@@ -1,4 +1,4 @@
-//! Lunar Lake monitor. Shows which parts of the SoC prevent deep idle, and changes the supported settings.
+//! Lunar Lake Monitor. Shows which parts of the SoC prevent deep idle, and changes the supported settings.
 mod data;
 mod registers;
 
@@ -162,7 +162,7 @@ impl App {
 
     fn header(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Lunar Lake monitor").font(strong(19.0)));
+            ui.label(RichText::new("Lunar Lake Monitor").font(strong(19.0)));
             ui.add_space(20.0);
             for (t, n) in [(Tab::Overview, "Overview"), (Tab::Registers, "Registers"), (Tab::Sleep, "Sleep"), (Tab::Settings, "Settings")] {
                 if ui.add(egui::Button::new(n).selected(self.tab == t).min_size(vec2(88.0, 30.0))).clicked() {
@@ -685,6 +685,6 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result {
-    let viewport = egui::ViewportBuilder::default().with_title("Lunar Lake monitor").with_app_id("lnl-monitor").with_inner_size([1120.0, 780.0]).with_min_inner_size([620.0, 480.0]);
+    let viewport = egui::ViewportBuilder::default().with_title("Lunar Lake Monitor").with_app_id("lnl-monitor").with_inner_size([1120.0, 780.0]).with_min_inner_size([620.0, 480.0]);
     eframe::run_native("lnl-monitor", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

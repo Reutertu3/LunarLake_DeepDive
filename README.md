@@ -10,7 +10,7 @@ Longer battery life for Intel Core Ultra 200V computers, with measured results.
 [![Release](https://img.shields.io/github/v/release/Reutertu3/LunarLake_DeepDive?color=0068b5)](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0068b5)](LICENSE)
 
-[Test setup](#test-setup) | [Quick start](#quick-start) | [Results](#results) | [Sleep](#sleep) | [Settings](#recommended-settings) | [Monitor](#monitor-program) | [Measure](#measure) | [Documents](#documents)
+[Test setup](#test-setup) | [Quick start](#quick-start) | [Results](#results) | [Sleep](#sleep) | [Settings](#recommended-settings) | [Monitor](#lunar-lake-monitor) | [Measure](#measure) | [Documents](#documents)
 
 </div>
 
@@ -80,7 +80,7 @@ in its own low-power state. Refer to [the cause](docs/findings.md#sleep-s2idle) 
 
 1. Run `journalctl -k -b -g "simple suspend"`. If there is no message, you do not need the parameter.
 2. Save your work. Add `nvme.noacpi=1` to the kernel command line for one start only.
-3. [Install the helper](#measure). Make sure that the computer wakes correctly: `tools/sleep.py 60`, or the *Sleep* page of the [monitor](#monitor-program)
+3. [Install the helper](#measure). Make sure that the computer wakes correctly: `tools/sleep.py 60`, or the *Sleep* page of the [monitor](#lunar-lake-monitor)
 4. Run `tools/sleep.py 1800` two times with the parameter and two times without it. Keep it only if the power is lower.
 
 ## Recommended settings
@@ -92,9 +92,9 @@ in its own low-power state. Refer to [the cause](docs/findings.md#sleep-s2idle) 
 | TLP: `X_FORCE_EPB` | Do not set | TLP replaces the EPB value |
 | TLP: `USB_ALLOWLIST` | ID of the built-in camera, for example `"30c9:00f3"` | TLP can keep the camera awake. This prevents the two deepest platform states and costs about 0.3 W |
 
-## Monitor program
+## Lunar Lake Monitor
 
-![The monitor program shows the parts of the SoC that prevent deep idle](docs/monitor.png)
+![Lunar Lake Monitor shows the parts of the SoC that prevent deep idle](docs/monitor.png)
 
 Download `lnl-monitor-*.tar.gz` from [Releases](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest).
 You need an x86-64 distribution with glibc 2.36 or later, Python 3, sudo, and a Wayland or X11 desktop.

@@ -1,16 +1,20 @@
 # Registers
 
-All registers that the read-only scan found on one Core Ultra 7 258V (BIOS 1.17). Values are hexadecimal.
-"P / LP-E" gives the values of a P-core and an LP-E core, if they are different.
+A read-only scan found **752 registers** on one Core Ultra 7 258V (BIOS 1.17).
 
-- Scan: MSR 0x0 to 0x19FF and 0xC0000080 to 0xC000010F. Not read: 0x4E and 0x4F (serial number), 0x800 to 0x8FF (interrupt controller).
-- 752 registers were readable. 214 have a name in the
-  [Linux register list](https://github.com/torvalds/linux/blob/master/arch/x86/include/asm/msr-index.h).
-- Not scanned: memory-mapped registers and PCI configuration.
+| Registers | Number |
+|---|---:|
+| Named in the [Linux list](https://github.com/torvalds/linux/blob/master/arch/x86/include/asm/msr-index.h) | 214 |
+| Part of a known group | 333 |
+| No name in the Linux list | 193 |
 
-**WARNING: Do not write to a register that is not in the first table. An incorrect value can stop or damage the computer.**
+- **Values** are hexadecimal. "P / LP-E" gives the values of a P-core and an LP-E core, if they are different.
+- **Read one register:** `sudo lnl-lab msr 1b0`. The Registers page of Lunar Lake Monitor shows the important registers.
+- **Scan range:** MSR 0x0 to 0x19FF and 0xC0000080 to 0xC000010F. Not read: 0x4E and 0x4F (serial number), 0x800 to 0x8FF
+  (interrupt controller), memory-mapped registers and PCI configuration.
 
-To read one register: `sudo lnl-lab msr 1b0`. To read the important registers: the Registers page of the monitor program.
+> [!WARNING]
+> Do not write to a register that is not in the first table. An incorrect value can stop or damage the computer.
 
 ## Power and performance
 
@@ -112,7 +116,7 @@ This document does not show their values, because a value can contain a memory a
 
 ## Telemetry regions (Intel PMT)
 
-These are memory regions, not MSRs. The monitor program and `tools/decode.py` read them.
+These are memory regions, not MSRs. Lunar Lake Monitor and `tools/decode.py` read them.
 
 | GUID | Size in bytes | Content |
 |---|---|---|

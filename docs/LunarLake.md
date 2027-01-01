@@ -3,8 +3,6 @@
 Lunar Lake is the code name of the Intel Core Ultra 200V processors for thin laptops. Intel released them on 24 September 2024 [W].
 The letters in brackets refer to the [sources](#sources). **[M]** marks a value that we read on the test computer (Core Ultra 7 258V).
 
-## Summary
-
 | Item | Value |
 |---|---|
 | CPU cores | 4 P-cores (Lion Cove) and 4 LP-E cores (Skymont). One thread for each core [D] |
@@ -21,7 +19,7 @@ The letters in brackets refer to the [sources](#sources). **[M]** marks a value 
 
 ![Block diagram. Compute tile: P-cores with L3 cache, LP-E cores, graphics, NPU, media, camera and side cache on one fabric. Platform controller tile: PCIe, USB, radio. Memory in the same package](lunarlake.svg)
 
-The diagram shows the logical connections, not the position on the chip. [`tools/charts.py`](../tools/charts.py) draws it.
+The diagram shows the logical connections, not the position on the chip.
 
 ## Tiles
 
@@ -31,8 +29,7 @@ The diagram shows the logical connections, not the position on the chip. [`tools
 | Platform controller | TSMC N6 | 46 mm² | PCIe, USB, Thunderbolt, Wi-Fi, Bluetooth, audio, security |
 | Base (Foveros) | Intel 22FFL | Not known | Connects the two tiles |
 
-Process and area: [W]. The PCI list helps you to find the tile of a device: IDs 64xx (revision 04) are in the compute tile, and
-IDs A8xx (revision 10) are in the platform controller tile. This is our conclusion from [D] and [M].
+Process and area: [W]. PCI IDs 64xx are in the compute tile, and IDs A8xx are in the platform controller tile (our conclusion from [D] and [M]).
 
 ## CPU cores
 
@@ -128,12 +125,15 @@ On the test computer, Linux 7.4 [M]:
 | Thermal control | `proc_thermal_pci` |
 | Clock selection, idle states | `intel_pstate`, `intel_idle` |
 
-## Differences between the sources
+<details>
+<summary>Differences between the sources</summary>
 
 - **Process:** the datasheet text says "Intel 4 process and N3B". The other sources give TSMC N6 for the platform controller tile.
 - **PL2:** the datasheet recommends 25 W for Core Ultra 7. The maximum turbo power is 37 W. The test computer uses 37 W [M].
 - **LP-E instruction cache:** the datasheet gives 16 ways. The CPU reports 8 ways [M].
 - **Side cache:** the public datasheet does not describe it. The size is from [L].
+
+</details>
 
 ## Sources
 
