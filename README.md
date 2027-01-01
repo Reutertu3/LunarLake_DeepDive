@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/intel.svg" alt="Intel" width="150">
+<img src="etc/lnl-monitor.svg" alt="Pixel drawing of the Lunar Lake chip" width="128">
 
 # Lunar Lake power optimization on Linux
 
