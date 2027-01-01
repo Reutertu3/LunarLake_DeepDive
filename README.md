@@ -97,7 +97,7 @@ in its own low-power state. Refer to [the cause](docs/findings.md#sleep-s2idle) 
 
 ## Lunar Lake Monitor
 
-![Lunar Lake Monitor shows the parts of the SoC that prevent deep idle](docs/monitor.png)
+![Lunar Lake Monitor at idle: processor 0.23 W, in deep idle 81 % of the time, whole laptop 1.95 W](docs/monitor.png)
 
 Download `lnl-monitor-*.tar.gz` from [Releases](https://github.com/Reutertu3/LunarLake_DeepDive/releases/latest).
 You need an x86-64 distribution with glibc 2.36 or later, Python 3, sudo, and a Wayland or X11 desktop.
