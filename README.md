@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="etc/lnl-monitor.png" alt="Pixel drawing of a processor" width="128">
+<img src="etc/lnl-monitor.svg" alt="Pixel drawing of a processor" width="144">
 
 # Lunar Lake power optimization on Linux
 

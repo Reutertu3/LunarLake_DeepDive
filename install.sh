@@ -39,11 +39,11 @@ if [ "${1:-}" = --lab ]; then
   for B in lnl-monitor gui/target/release/lnl-monitor; do      # release archive, own build
     [ -x "$B" ] || continue
     L=$D/usr/local/share
-    mkdir -p "$D/usr/local/bin" "$L/applications" "$L/icons/hicolor/256x256/apps"
+    mkdir -p "$D/usr/local/bin" "$L/applications" "$L/icons/hicolor/scalable/apps"
     install -m 755 "$B" "$D/usr/local/bin/lnl-monitor"
     install -m 644 etc/lnl-monitor.desktop "$L/applications/lnl-monitor.desktop"
-    install -m 644 etc/lnl-monitor.png "$L/icons/hicolor/256x256/apps/lnl-monitor.png"
-    rm -f "$L/icons/hicolor/scalable/apps/lnl-monitor.svg"     # icon of an earlier version
+    install -m 644 etc/lnl-monitor.svg "$L/icons/hicolor/scalable/apps/lnl-monitor.svg"
+    rm -f "$L/icons/hicolor/256x256/apps/lnl-monitor.png"     # icon of version 0.2.1
     echo "Installed Lunar Lake Monitor. Start it from the application menu."
     break
   done

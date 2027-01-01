@@ -45,7 +45,7 @@ impl ksni::Tray for Tray {
     }
     fn icon_pixmap(&self) -> Vec<Icon> {
         let argb = |n| {
-            let (size, mut data) = icon(n);
+            let (size, mut data) = icon(include_str!("../assets/tray.txt"), n);
             data.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p.rotate_right(1)); // RGBA to ARGB
             Icon { width: size as i32, height: size as i32, data }
         };

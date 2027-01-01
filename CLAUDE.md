@@ -10,7 +10,7 @@ General repository for Lunar Lake (Core Ultra 200V) power optimization on Linux.
 - `tools/knobs.sh`, `tools/load.py`, `tools/decode.py`: run without root and call the helper.
 - `tools/light.py`: compares settings at a constant light load.
 - `gui/`: "Lunar Lake Monitor", command `lnl-monitor` (Rust, egui). `src/data.rs` reads and decodes, `src/registers.rs` decodes MSRs, `src/main.rs` draws, `src/tray.rs` is the tray icon with the quick settings.
-  `assets/icon.txt` is the pixel map of the tray icon. `etc/lnl-monitor.png` is the icon of the window, the menu and the README. `install.sh --lab` installs the program, `etc/lnl-monitor.desktop` and the icon.
+  `assets/icon.txt` (48 × 48) and `assets/tray.txt` (22 × 22) are the pixel maps of the icons. `tools/charts.py` makes `etc/lnl-monitor.svg` from `icon.txt`. `install.sh --lab` installs the program, `etc/lnl-monitor.desktop` and the icon.
   The *Sleep* page contains and runs `tools/sleep.py`. Texts in the program: say what a setting does. Do not show our measurements. `LNL_LAB_CMD` replaces the helper in tests. The fields in `assets/pmt.tsv` come from `tools/pmt/`.
 - `tools/sleep.py`: suspends the computer and measures the battery use. `etc/lnl-wake-log`: systemd hook, logs each wake.
 - `tools/charts.py`: draws `docs/battery.svg`, `docs/soc.svg`, `docs/hibernate.svg` and `docs/lunarlake.svg` (block diagram). Do not use mermaid or emojis. Add new runs there and in `docs/findings.md`.

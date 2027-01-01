@@ -1,0 +1,29 @@
+k 00224D
+d 00468B
+b 0068B5
+m 0091DA
+c 00C7FD
+l A6E9FF
+
+..mmmmmmmmmmmmmmmmmm..
+.mkkkkkkkkkkkkkkkkkkm.
+mkccckccckddddddkbbbkm
+mkbbbkbbbkdcmcmdkblbkm
+mkbmbkbmbkdmmmmdkblbkm
+mkkkkkkkkkddddddkblbkm
+mkccckccckdcmcmdkbbbkm
+mkbbbkbbbkdmmmmdkkkkkm
+mkbmbkbmbkddddddkmmmkm
+mkkkkkkkkkdcmcmdkmkmkm
+mklllllllkdmmmmdkmmmkm
+mkkkkkkkkkddddddkkkkkm
+mkckckckckdcmcmdkdddkm
+mkckckckckdmmmmdkdcdkm
+mkmmmmmmmkddddddkdddkm
+mkkkkkkkkkkkkkkkkkkkkm
+mkbbbbbbbbbbbbbbbbbbkm
+mkbcdbcdbcdbcdbcdbcdkm
+mkbddbddbddbddbddbddkm
+mkbbbbbbbbbbbbbbbbbbkm
+.mkkkkkkkkkkkkkkkkkkm.
+..mmmmmmmmmmmmmmmmmm..

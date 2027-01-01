@@ -94,9 +94,9 @@ fn set_best(now: &BTreeMap<&'static str, String>) -> Result<(), String> {
     BEST.iter().filter(|(k, v)| now.get(k).is_some_and(|c| c != v)).try_for_each(|(k, v)| data::run_helper(&["set", k, v]).map(drop))
 }
 
-/// Tray picture from assets/icon.txt, readable at 22 pixels. Each pixel is enlarged `n` times: width, RGBA bytes.
-fn icon(n: usize) -> (u32, Vec<u8>) {
-    let (palette, art) = include_str!("../assets/icon.txt").split_once("\n\n").unwrap();
+/// Picture from a pixel map (palette, empty line, rows). Each pixel is enlarged `n` times: width, RGBA bytes.
+fn icon(map: &str, n: usize) -> (u32, Vec<u8>) {
+    let (palette, art) = map.split_once("\n\n").unwrap();
     let color = |c: char| palette.lines().find(|l| l.starts_with(c)).and_then(|l| u32::from_str_radix(&l[2..], 16).ok()).map_or([0; 4], |v| (v << 8 | 255).to_be_bytes());
     let rows: Vec<Vec<u8>> = art.lines().map(|l| l.chars().flat_map(|c| color(c).repeat(n)).collect()).collect();
     ((rows.len() * n) as u32, rows.iter().flat_map(|r| r.repeat(n)).collect())
@@ -755,10 +755,11 @@ fn main() -> eframe::Result {
                 Err(_) => return Ok(()),
             }
         }
+        let (size, rgba) = icon(include_str!("../assets/icon.txt"), 4);
         let viewport = egui::ViewportBuilder::default()
             .with_title("Lunar Lake Monitor")
             .with_app_id("lnl-monitor") // Wayland takes the icon from lnl-monitor.desktop
-            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../../etc/lnl-monitor.png")).unwrap_or_default())
+            .with_icon(egui::IconData { rgba, width: size, height: size })
             .with_inner_size([1120.0, 780.0])
             .with_min_inner_size([620.0, 480.0]);
         let l = link.clone();
@@ -780,10 +781,10 @@ fn main() -> eframe::Result {
 mod tests {
     #[test]
     fn icons_are_square_with_clear_corners() {
-        let (size, rgba) = super::icon(2);
-        assert_eq!((size, rgba.len()), (44, 44 * 44 * 4));
-        assert_eq!((rgba[3], rgba[(22 * 44 + 22) * 4 + 3]), (0, 255)); // corner, center
-        let app = eframe::icon_data::from_png_bytes(include_bytes!("../../etc/lnl-monitor.png")).unwrap();
-        assert_eq!((app.width, app.height, app.rgba[3]), (256, 256, 0));
+        for (map, n) in [(include_str!("../assets/tray.txt"), 22), (include_str!("../assets/icon.txt"), 48)] {
+            let (size, rgba) = super::icon(map, 2);
+            assert_eq!((size, rgba.len()), (2 * n, (2 * n * 2 * n * 4) as usize));
+            assert_eq!((rgba[3], rgba[((n * 2 * n + n) * 4 + 3) as usize]), (0, 255)); // corner, center
+        }
     }
 }
