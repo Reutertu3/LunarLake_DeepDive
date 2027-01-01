@@ -8,9 +8,7 @@ CHARTS = {   # file: title, axis maximum, axis step, {group: [(setting, runs in 
         'Idle, display on, 5-minute runs': [('EPB 6 (default)', [2.24, 2.36]), ('EPB 8', [2.10, 2.13])]}),
     'soc': ('SoC power', 1.5, 0.5, {
         'Idle, display on': [('EPB 6 (default)', [.60, .89, .28, .49, 1.04, .67, .78, .60]), ('EPB 8', [.13, .16, .17, .12, .17, .19])],
-        'Light load, display on': [('EPB 6 (default)', [1.13, 1.22]), ('EPB 8', [.81, .69])],
-        'Light load, display off': [('EPB 6 (default)', [1.33, 1.18, 1.43, 1.31]),
-                                    ('EPB 8', [.71, .75, .74, .79, .66, .61, .75, .83, .92, .70, .73, .71, .82, .64])]})}
+        'Light load, display on': [('EPB 6 (default)', [1.13, 1.22]), ('EPB 8', [.81, .69])]})}
 LIGHT = dict(bg='#ffffff', ink='#1f2328', muted='#59636e', grid='#d8dee4', b0='#b6bec8', b1='#2a78d6', d0='#59636e', d1='#0b3f7d',
              tile='#f3f5f8', part='#e1e6ec', cpu='#cfe2fa', mem='#c9ebdc', wire='#8b96a3')
 DARK = dict(bg='#0d1117', ink='#f0f6fc', muted='#9198a1', grid='#2b3138', b0='#59626d', b1='#2f7fdd', d0='#c4ccd5', d1='#cfe4ff',

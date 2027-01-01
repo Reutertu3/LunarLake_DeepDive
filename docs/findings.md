@@ -91,6 +91,7 @@ Display on:
 | Tasks only on LP-E cores | 0.56 / 0.51 W | 0.54 W |
 
 The base runs differ by up to 0.3 W. Thus a small difference between two runs is not proof.
+The runs with the display on and off are separate tests. Do not compare one table with the other. The SoC power does not include the screen.
 
 </details>
 

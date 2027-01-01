@@ -49,7 +49,7 @@ low-power cores sleep more between small tasks, and the full chip can rest.
 
 ![Battery power. Sleep: 0.72 W by default, 0.26 W with nvme.noacpi=1. Idle with display on: 2.30 W with EPB 6, 2.12 W with EPB 8](docs/battery.svg)
 
-![SoC power, EPB 6 and EPB 8. Idle: 0.67 and 0.16 W. Light load, display on: 1.18 and 0.75 W. Light load, display off: 1.31 and 0.74 W](docs/soc.svg)
+![SoC power, EPB 6 and EPB 8. Idle: 0.67 and 0.16 W. Light load, display on: 1.18 and 0.75 W](docs/soc.svg)
 
 **Why EPB 8 helps:** the SoC can enter its deepest idle state (PC10) only when all its parts permit it. At EPB 6, the LP-E core
 cluster is often awake. At EPB 8, it sleeps, and PC10 increases from 0–79 % to 91–94 % of the time.
