@@ -20,7 +20,7 @@ fn power_limits(v: u64) -> String {
 }
 
 pub const REGISTERS: &[(u32, &str, Decode)] = &[
-    (0x1b0, "Energy performance bias (EPB)", |v| format!("{}. Use 8 for the lowest idle power", f(v, 0, 3))),
+    (0x1b0, "Energy performance bias (EPB)", |v| format!("{} (0 is performance, 15 is maximum saving)", f(v, 0, 3))),
     (0x774, "Clock request (HWP)", |v| {
         format!("Performance level {} to {}, energy preference {}", f(v, 0, 7), f(v, 8, 15), f(v, 24, 31))
     }),

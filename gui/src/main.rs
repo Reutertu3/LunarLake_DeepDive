@@ -433,15 +433,15 @@ impl App {
                 let governors = s.get("governors").cloned().unwrap_or_default();
                 let gov: Vec<(&str, &str)> = governors.split_whitespace().map(|g| (g, g)).collect();
                 let rows: [Knob; 9] = [
-                    ("lpe", "Use only the low-power cores", "For reading and writing on battery: 19 % less processor power in our test. Heavy work takes about twice as long.", vec![("on", "On"), ("off", "Off")]),
-                    ("epb", "Idle saving (EPB)", "The most important setting. 8 used the least power in our tests. Most systems start with 6.", vec![("0", "0"), ("4", "4"), ("6", "6"), ("8", "8"), ("15", "15")]),
-                    ("epp", "Speed or battery life (EPP)", "Efficient gets the most work from a battery charge. Fast finishes sooner and uses more power.", vec![("255", "Efficient"), ("192", "Balanced"), ("128", "Fast")]),
-                    ("governor", "Idle method", "Selects how deeply the cores sleep between tasks. menu used the least power in our tests.", gov),
-                    ("pl2", "Power limit, short peaks", "A lower limit saves energy, but demanding tasks take longer.", vec![("10", "10 W"), ("15", "15 W"), ("25", "25 W"), ("37", "37 W")]),
-                    ("pl1", "Power limit, long tasks", "A lower limit keeps the laptop cooler, but long tasks take longer.", vec![("8", "8 W"), ("10", "10 W"), ("14", "14 W"), ("17", "17 W"), ("25", "25 W")]),
-                    ("maxperf", "Maximum clock", "Limits the speed of all cores. It saved no energy in our tests.", vec![("50", "50 %"), ("70", "70 %"), ("100", "100 %")]),
+                    ("lpe", "Use only the low-power cores", "Runs everything on the four LP-E cores. Saves power in light work and makes heavy work slower.", vec![("on", "On"), ("off", "Off")]),
+                    ("epb", "Idle saving (EPB)", "How strongly the processor prefers to save power. 0 is performance, 15 is maximum saving.", vec![("0", "0"), ("4", "4"), ("6", "6"), ("8", "8"), ("15", "15")]),
+                    ("epp", "Speed or battery life (EPP)", "How fast the clock increases under load. Efficient saves power, Fast reacts sooner.", vec![("255", "Efficient"), ("192", "Balanced"), ("128", "Fast")]),
+                    ("governor", "Idle method", "The kernel method (governor) that selects how deeply the cores sleep between tasks.", gov),
+                    ("pl2", "Power limit, short peaks", "Maximum processor power for a few seconds (PL2).", vec![("10", "10 W"), ("15", "15 W"), ("25", "25 W"), ("37", "37 W")]),
+                    ("pl1", "Power limit, long tasks", "Maximum processor power for continuous work (PL1). A lower limit also gives less heat.", vec![("8", "8 W"), ("10", "10 W"), ("14", "14 W"), ("17", "17 W"), ("25", "25 W")]),
+                    ("maxperf", "Maximum clock", "Limits the speed of all cores, in percent of the highest clock.", vec![("50", "50 %"), ("70", "70 %"), ("100", "100 %")]),
                     ("usb", "Sleep of built-in USB devices", "Lets the camera and the fingerprint reader turn off while you do not use them.", vec![("auto", "On"), ("on", "Off")]),
-                    ("aspm", "PCIe power saving", "For the SSD and Wi-Fi. The strongest option gave no clear gain and can make some SSDs unstable.", vec![("default", "Firmware"), ("powersave", "Strong"), ("powersupersave", "Strongest")]),
+                    ("aspm", "PCIe power saving", "Lets the connections to devices such as the SSD rest (ASPM). Strongest can make some SSDs unstable.", vec![("default", "Firmware"), ("powersave", "Strong"), ("powersupersave", "Strongest")]),
                 ];
                 for (knob, name, help, options) in rows {
                     let cur = s.get(knob).cloned();

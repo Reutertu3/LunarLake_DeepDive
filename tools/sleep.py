@@ -21,7 +21,7 @@ def report(a, b, full, irq):
     share = ', '.join(f'S0i2.{i} {(y - x) / 1e4 / s:.0f} %' for i, (x, y) in enumerate(zip(a['sub'], b['sub'])))
     if hw / 1e4 / s < 90: verdict = 'Problem: something kept the SoC awake during sleep.'
     elif s < 900: verdict = 'Deep sleep works. The sleep was too short to measure the power: use 1800 s.'
-    elif wh * 3600 / s <= 0.4: verdict = 'Good: the power is low. The test computer uses 0.24 to 0.28 W.'
+    elif wh * 3600 / s <= 0.4: verdict = 'Good: the power during sleep is low.'
     else: verdict = 'The SoC sleeps, but another part uses power. Check the SSD first (refer to README).'
     woke = [n for n, c in b['src'].items() if c > a['src'].get(n, 0)]
     return (f'Slept {s:.0f} s. Deep sleep: {hw / 1e4 / s:.1f} % of the time ({share}).\n'
